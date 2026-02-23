@@ -57,7 +57,7 @@ export const recentDecisions: DecisionEntry[] = [
 export const decisionBriefs: DecisionBrief[] = [
   {
     id: "b1", athleteId: "3", athleteName: "Liam Patterson", position: "MF",
-    generatedAt: "2026-02-23T08:30:00Z", status: "draft",
+    generatedAt: "2026-02-23T08:30:00Z", status: "pending-review",
     recommendation: "Restricted — Modified Load", confidence: 42,
     summary: "Mixed signals across data sources. Subjective wellness trending up (6/10) but objective load tolerance metrics declining. Recommend modified training until signal alignment.",
     riskFactors: ["Conflicting subjective vs objective data", "Elevated acute:chronic workload ratio (1.4)", "Previous hamstring injury (6 weeks ago)"],
@@ -66,11 +66,41 @@ export const decisionBriefs: DecisionBrief[] = [
       { label: "Acute:Chronic Ratio", value: "1.4", trend: "up" },
       { label: "Sleep Quality", value: "72%", trend: "down" },
       { label: "HRV", value: "58ms", trend: "stable" },
-    ]
+    ],
+    statusSummary: {
+      medical: { status: "Conditional — Non-Contact", source: "Team Physician — Dr. Santos", confidence: 65 },
+      load: { status: "Elevated (ACWR 1.42)", source: "Catapult GPS", confidence: 82 },
+      subjective: { status: "6/10 (trending up)", source: "Athlete Self-Report", confidence: 70 },
+      rehab: { status: "N/A — not in program", source: "—", confidence: 100 },
+    },
+    contextCompleteness: 72,
+    conflicts: [
+      {
+        id: "bc1", description: "Subjective wellness score (8/10) conflicts with declining load tolerance (ACWR 1.42)",
+        sourceA: { label: "Subjective Wellness", value: "6/10 — trending up", timestamp: "Feb 23, 2026 06:15 AM" },
+        sourceB: { label: "Acute:Chronic Ratio", value: "1.42 — trending up (danger zone)", timestamp: "Feb 23, 2026 07:30 AM" },
+        severity: "High",
+      },
+      {
+        id: "bc2", description: "Sleep quality declining while athlete reports feeling 'ready for full training'",
+        sourceA: { label: "Sleep Quality", value: "72% — trending down", timestamp: "Feb 23, 2026 06:15 AM" },
+        sourceB: { label: "Self-Report Comment", value: "'Feeling good, ready to go'", timestamp: "Feb 23, 2026 06:15 AM" },
+        severity: "Moderate",
+      },
+    ],
+    uncertaintyFlags: [
+      { id: "bu1", description: "Coach behavioral observation: not submitted (last: 5 days ago)", detail: "Coach observations provide critical context for behavioral cues that may not appear in quantitative data. Without this input, the system cannot account for visual assessment of movement quality or effort levels." },
+      { id: "bu2", description: "Medical note confidence: LOW — note is ambiguous regarding contact readiness", detail: "The latest medical note uses hedging language ('cautiously optimistic') without specifying concrete thresholds for contact clearance. This reduces confidence in the medical clearance signal." },
+    ],
+    reasoningPath: "Based on the available data, the athlete presents conflicting signals across subjective wellness and objective load metrics. Medical clearance is conditionally positive but uses hedging language ('cautiously optimistic'). Rehab is not applicable. The primary concern is the elevated ACWR (1.42) suggesting incomplete load adaptation despite subjective readiness (6/10, trending up). Sleep quality decline (72%, down from 85% over 7 days) further supports caution. The previous hamstring injury (6 weeks ago) elevates soft-tissue re-injury risk under high load. Recommendation: restrict to modified load until ACWR normalizes below 1.3 and sleep quality stabilizes above 80%.",
+    recommendedOwner: { name: "Dr. Sarah Chen", role: "Head of Sports Medicine", rationale: "Conflicting medical and load signals require senior medical judgment. Dr. Chen has historical context on this athlete's hamstring injury and recovery trajectory." },
+    escalation: { path: "Dr. Chen → Dr. Rivera (Head of Medical) → Technical Director", deadline: "Feb 23, 2026 6:00 PM", window: "4 hours" },
+    keyFactorOptions: ["Load tolerance concern", "Positive medical clearance", "Subjective readiness", "Sleep quality decline", "Previous injury history", "ACWR elevated"],
+    rationale: null,
   },
   {
     id: "b2", athleteId: "8", athleteName: "Tomas Herrera", position: "MF",
-    generatedAt: "2026-02-23T07:45:00Z", status: "draft",
+    generatedAt: "2026-02-23T07:45:00Z", status: "pending-review",
     recommendation: "Unavailable — Medical Hold", confidence: 38,
     summary: "Coach override conflict detected. Medical team has flagged caution status but coaching staff attempted to mark athlete as available. Subjective score of 5/10 and elevated load suggest caution.",
     riskFactors: ["Coach-medical staff conflict", "Subjective score below threshold", "GPS load 130% of target"],
@@ -79,11 +109,34 @@ export const decisionBriefs: DecisionBrief[] = [
       { label: "GPS Load", value: "130%", trend: "up" },
       { label: "Medical Status", value: "Caution", trend: "stable" },
       { label: "Training Days Missed", value: "3", trend: "up" },
-    ]
+    ],
+    statusSummary: {
+      medical: { status: "Caution — Pending Review", source: "Team Physician — Dr. Santos", confidence: 55 },
+      load: { status: "Overloaded (130% target)", source: "Catapult GPS", confidence: 88 },
+      subjective: { status: "5/10 (declining)", source: "Athlete Self-Report", confidence: 60 },
+      rehab: { status: "N/A — not in program", source: "—", confidence: 100 },
+    },
+    contextCompleteness: 68,
+    conflicts: [
+      {
+        id: "bc3", description: "Coach override: athlete marked available by coaching staff despite medical caution status",
+        sourceA: { label: "Medical Status", value: "Caution — Pending Review", timestamp: "Feb 23, 2026 06:00 AM" },
+        sourceB: { label: "Coach Override", value: "Marked as Available", timestamp: "Feb 23, 2026 07:15 AM" },
+        severity: "Critical",
+      },
+    ],
+    uncertaintyFlags: [
+      { id: "bu3", description: "Coach rationale for override: not provided", detail: "The coaching staff overrode the medical status without documenting their reasoning. This creates an accountability gap in the decision chain." },
+    ],
+    reasoningPath: "A critical governance conflict has been detected. The medical team placed this athlete on caution status citing elevated load (130% of target) and declining subjective wellness (5/10). However, coaching staff subsequently overrode this status to mark the athlete as available without providing documented rationale. GPS data confirms the athlete has exceeded target load thresholds across the last 3 sessions. Subjective score has declined from 7/10 to 5/10 over 5 days. The combination of staff conflict, objective overload data, and subjective decline strongly supports a medical hold until the conflict is formally resolved through the escalation pathway.",
+    recommendedOwner: { name: "James Wright", role: "Head Coach", rationale: "As the override originated from coaching staff, the Head Coach must formally review and either withdraw or justify the override with documented rationale before the medical hold can be reconsidered." },
+    escalation: { path: "James Wright → Dr. Chen (Sports Medicine) → Technical Director", deadline: "Feb 23, 2026 4:00 PM", window: "2 hours" },
+    keyFactorOptions: ["Coach-medical conflict", "Subjective decline", "GPS overload", "Missing coach rationale", "Training days missed"],
+    rationale: null,
   },
   {
     id: "b3", athleteId: "14", athleteName: "Finn McCarthy", position: "MF",
-    generatedAt: "2026-02-23T06:15:00Z", status: "reviewed",
+    generatedAt: "2026-02-23T06:15:00Z", status: "pending-review",
     recommendation: "Restricted — Modified Load", confidence: 29,
     summary: "Significant overload indicators present. GPS data shows sustained overtraining with declining subjective wellness. Immediate load reduction recommended pending full assessment.",
     riskFactors: ["Overload pattern detected", "Subjective decline (7 to 4 over 5 days)", "No rest day in 12-day period"],
@@ -92,7 +145,30 @@ export const decisionBriefs: DecisionBrief[] = [
       { label: "Weekly Load", value: "2,800 AU", trend: "up" },
       { label: "Recovery Score", value: "45%", trend: "down" },
       { label: "Days Since Rest", value: "12", trend: "up" },
-    ]
+    ],
+    statusSummary: {
+      medical: { status: "Caution — Fatigue Flags", source: "Team Physician — Dr. Santos", confidence: 60 },
+      load: { status: "Critical (2,800 AU weekly)", source: "Catapult GPS", confidence: 92 },
+      subjective: { status: "4/10 (sharp decline)", source: "Athlete Self-Report", confidence: 75 },
+      rehab: { status: "N/A — not in program", source: "—", confidence: 100 },
+    },
+    contextCompleteness: 85,
+    conflicts: [
+      {
+        id: "bc4", description: "Training schedule shows no rest day planned while all load indicators are in danger zone",
+        sourceA: { label: "Weekly Load", value: "2,800 AU — critical threshold", timestamp: "Feb 23, 2026 05:45 AM" },
+        sourceB: { label: "Training Schedule", value: "Full session planned today (day 13)", timestamp: "Feb 23, 2026 06:00 AM" },
+        severity: "High",
+      },
+    ],
+    uncertaintyFlags: [
+      { id: "bu4", description: "Recovery protocol compliance: unknown — no check-in logged", detail: "The athlete was prescribed a recovery protocol 3 days ago but no compliance check-in has been logged. It is unknown whether the athlete has followed the prescribed recovery measures." },
+    ],
+    reasoningPath: "This athlete presents a clear overload pattern with converging negative indicators. GPS load data shows sustained high-volume training (2,800 AU weekly, well above the 2,200 AU threshold) with no rest day in 12 consecutive days. Subjective wellness has declined sharply from 7/10 to 4/10 over the past 5 days, and recovery scores have dropped to 45%. The medical team has flagged fatigue concerns. Despite these indicators, the training schedule shows another full session planned for today. Immediate load reduction is strongly recommended to prevent injury. The athlete should be restricted to recovery-only activities until subjective scores return above 6/10 and weekly load drops below 2,200 AU.",
+    recommendedOwner: { name: "Lisa Park", role: "Rehab Lead", rationale: "While not in formal rehab, this athlete requires a structured load management plan. Lisa Park can design an appropriate de-load protocol and monitor recovery metrics." },
+    escalation: { path: "Lisa Park → Mark Torres (Performance Director) → Head Coach", deadline: "Feb 23, 2026 12:00 PM", window: "6 hours" },
+    keyFactorOptions: ["Overload pattern", "Subjective decline", "No rest days", "Recovery score low", "Fatigue flags", "High weekly load"],
+    rationale: null,
   },
   {
     id: "b4", athleteId: "25", athleteName: "Rafael Santos", position: "DF",
@@ -105,7 +181,25 @@ export const decisionBriefs: DecisionBrief[] = [
       { label: "Load Data", value: "N/A", trend: "stable" },
       { label: "Medical", value: "Pending", trend: "stable" },
       { label: "Days on Roster", value: "2", trend: "up" },
-    ]
+    ],
+    statusSummary: {
+      medical: { status: "Pending — No Assessment", source: "—", confidence: 0 },
+      load: { status: "No Data", source: "—", confidence: 0 },
+      subjective: { status: "No Data", source: "—", confidence: 0 },
+      rehab: { status: "Unknown", source: "—", confidence: 0 },
+    },
+    contextCompleteness: 8,
+    conflicts: [],
+    uncertaintyFlags: [
+      { id: "bu5", description: "Missing: Medical intake assessment — never submitted", detail: "No medical assessment has been conducted. The athlete cannot be cleared for any activity until a baseline medical evaluation is completed." },
+      { id: "bu6", description: "Missing: Baseline load data — no GPS sessions recorded", detail: "Without historical load data, the system cannot calculate acute:chronic ratios or establish training load baselines." },
+      { id: "bu7", description: "Missing: Subjective baseline — no self-reports submitted", detail: "The athlete has not submitted any subjective wellness reports. Baseline wellness scores are required for comparison." },
+    ],
+    reasoningPath: "This athlete is a new transfer (2 days on roster) with no historical data in the system. Medical intake assessment has not been completed. No GPS load data or subjective self-reports have been submitted. Without any baseline data, it is impossible to generate a meaningful risk assessment. The athlete must be held from all team activities until: (1) medical intake is completed, (2) baseline load testing is performed, and (3) at least 3 days of subjective reports are logged. Confidence is extremely low (15%) due to total absence of data sources.",
+    recommendedOwner: { name: "Dr. Sarah Chen", role: "Head of Sports Medicine", rationale: "New transfers require medical onboarding. Dr. Chen should coordinate the intake assessment and establish the baseline data collection timeline." },
+    escalation: { path: "Dr. Chen → Operations Manager → Technical Director", deadline: "Feb 24, 2026 10:00 AM", window: "24 hours" },
+    keyFactorOptions: ["No baseline data", "New transfer", "Medical intake pending"],
+    rationale: null,
   },
 ]
 

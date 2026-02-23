@@ -41,18 +41,58 @@ export interface DecisionEntry {
   dataPoints: string[]
 }
 
+export type BriefStatus = "draft" | "pending-review" | "finalized"
+export type DecisionChoice = "clear-full" | "clear-modified" | "not-cleared" | "escalate"
+
+export interface BriefConflict {
+  id: string
+  description: string
+  sourceA: { label: string; value: string; timestamp: string }
+  sourceB: { label: string; value: string; timestamp: string }
+  severity: "Moderate" | "High" | "Critical"
+}
+
+export interface BriefUncertaintyFlag {
+  id: string
+  description: string
+  detail: string
+}
+
+export interface BriefRationale {
+  decision: DecisionChoice
+  keyFactors: string[]
+  tradeOffs: string
+  dissentingViews: string
+  submittedAt: string
+  submittedBy: string
+}
+
 export interface DecisionBrief {
   id: string
   athleteId: string
   athleteName: string
   position: string
   generatedAt: string
-  status: "draft" | "reviewed" | "approved" | "rejected"
+  status: BriefStatus
   recommendation: DecisionOutcome
   confidence: number
   summary: string
   riskFactors: string[]
   supportingData: { label: string; value: string; trend: "up" | "down" | "stable" }[]
+  statusSummary: {
+    medical: { status: string; source: string; confidence: number }
+    load: { status: string; source: string; confidence: number }
+    subjective: { status: string; source: string; confidence: number }
+    rehab: { status: string; source: string; confidence: number }
+  }
+  contextCompleteness: number
+  conflicts: BriefConflict[]
+  uncertaintyFlags: BriefUncertaintyFlag[]
+  reasoningPath: string
+  recommendedOwner: { name: string; role: string; rationale: string }
+  escalation: { path: string; deadline: string; window: string }
+  keyFactorOptions: string[]
+  rationale: BriefRationale | null
 }
 
 // --- Athlete Detail Types ---

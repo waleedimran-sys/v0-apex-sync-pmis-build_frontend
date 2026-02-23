@@ -1,55 +1,62 @@
 "use client"
 
 import { useState } from "react"
-import { FileText, TrendingUp, TrendingDown, Minus, AlertTriangle, Clock } from "lucide-react"
+import { FileText, TrendingUp, TrendingDown, Minus, AlertTriangle, Clock, Bot } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet"
 import { decisionBriefs } from "@/lib/data"
-import type { DecisionBrief } from "@/lib/types"
+import type { DecisionBrief, BriefRationale } from "@/lib/types"
+import { DecisionBriefDialog } from "@/components/decision-brief-dialog"
 import { cn } from "@/lib/utils"
 
 const statusStyles: Record<DecisionBrief["status"], { label: string; className: string }> = {
   draft: { label: "Draft", className: "bg-blue/15 text-blue border-blue/30" },
-  reviewed: { label: "Reviewed", className: "bg-amber/15 text-amber border-amber/30" },
-  approved: { label: "Approved", className: "bg-teal/15 text-teal border-teal/30" },
-  rejected: { label: "Rejected", className: "bg-red/15 text-red border-red/30" },
+  "pending-review": { label: "Pending Review", className: "bg-amber/15 text-amber border-amber/30" },
+  finalized: { label: "Finalized", className: "bg-teal/15 text-teal border-teal/30" },
 }
 
-function getOutcomeColor(outcome: string) {
-  if (outcome.startsWith("Cleared")) return "text-teal"
-  if (outcome.startsWith("Restricted")) return "text-amber"
+function getRecommendationColor(rec: string) {
+  if (rec.startsWith("Cleared")) return "text-teal"
+  if (rec.startsWith("Restricted")) return "text-amber"
   return "text-red"
-}
-
-const trendIcon = {
-  up: <TrendingUp className="size-3" aria-label="Trending up" />,
-  down: <TrendingDown className="size-3" aria-label="Trending down" />,
-  stable: <Minus className="size-3" aria-label="Stable" />,
 }
 
 export default function BriefsPage() {
   const [selectedBrief, setSelectedBrief] = useState<DecisionBrief | null>(null)
+  const [briefs, setBriefs] = useState(decisionBriefs)
+
+  function handleFinalize(briefId: string, rationale: BriefRationale) {
+    setBriefs((prev) =>
+      prev.map((b) =>
+        b.id === briefId ? { ...b, status: "finalized" as const, rationale } : b
+      )
+    )
+    setSelectedBrief((prev) =>
+      prev && prev.id === briefId ? { ...prev, status: "finalized" as const, rationale } : prev
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-foreground">Decision Briefs</h1>
-        <Badge variant="secondary" className="h-5 text-[10px] bg-muted text-muted-foreground border-0">
-          {decisionBriefs.length} briefs
-        </Badge>
+        <div>
+          <h1 className="text-lg font-semibold text-foreground">Decision Briefs</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            AI-generated clinical reports for athlete readiness decisions
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="h-5 text-[10px] bg-amber/10 text-amber border-0">
+            {briefs.filter((b) => b.status === "pending-review").length} pending review
+          </Badge>
+          <Badge variant="secondary" className="h-5 text-[10px] bg-muted text-muted-foreground border-0">
+            {briefs.length} total
+          </Badge>
+        </div>
       </div>
 
       <div className="grid gap-3">
-        {decisionBriefs.map((brief) => {
+        {briefs.map((brief) => {
           const ss = statusStyles[brief.status]
           return (
             <Card
@@ -79,6 +86,9 @@ export default function BriefsPage() {
                       </Badge>
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
+                      <Bot className="size-3 text-primary" aria-hidden="true" />
+                      <span className="text-[10px] text-muted-foreground">PMIS Agent</span>
+                      <span className="text-[10px] text-muted-foreground/50">|</span>
                       <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
                       <span className="text-[10px] text-muted-foreground">
                         {new Date(brief.generatedAt).toLocaleString()}
@@ -102,102 +112,54 @@ export default function BriefsPage() {
                   </div>
                 </div>
               </div>
-              <div>
-                <span className={cn("text-xs font-medium", getOutcomeColor(brief.recommendation))}>
-                  Recommendation: {brief.recommendation}
+
+              <div className="flex items-center gap-3">
+                <span className={cn("text-xs font-medium", getRecommendationColor(brief.recommendation))}>
+                  {brief.recommendation}
                 </span>
+                {brief.conflicts.length > 0 && (
+                  <Badge variant="outline" className="text-[9px] bg-red/10 text-red border-red/20 h-4">
+                    {brief.conflicts.length} conflict{brief.conflicts.length > 1 ? "s" : ""}
+                  </Badge>
+                )}
+                {brief.uncertaintyFlags.length > 0 && (
+                  <Badge variant="outline" className="text-[9px] bg-amber/10 text-amber border-amber/20 h-4">
+                    {brief.uncertaintyFlags.length} flag{brief.uncertaintyFlags.length > 1 ? "s" : ""}
+                  </Badge>
+                )}
               </div>
+
               <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
                 {brief.summary}
               </p>
+
+              {/* Context completeness bar */}
+              <div className="flex items-center gap-2">
+                <div className="flex-1 h-1 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className={cn("h-full rounded-full transition-all", {
+                      "bg-teal": brief.contextCompleteness >= 80,
+                      "bg-amber": brief.contextCompleteness >= 50 && brief.contextCompleteness < 80,
+                      "bg-red": brief.contextCompleteness < 50,
+                    })}
+                    style={{ width: `${brief.contextCompleteness}%` }}
+                  />
+                </div>
+                <span className="text-[10px] text-muted-foreground tabular-nums">
+                  {brief.contextCompleteness}% context
+                </span>
+              </div>
             </Card>
           )
         })}
       </div>
 
-      <Sheet open={!!selectedBrief} onOpenChange={(o) => !o && setSelectedBrief(null)}>
-        {selectedBrief && (
-          <SheetContent className="w-full sm:max-w-lg bg-card text-card-foreground border-border overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle className="text-foreground">
-                Decision Brief: {selectedBrief.athleteName}
-              </SheetTitle>
-              <SheetDescription className="flex items-center gap-2">
-                <Badge variant="secondary" className="h-4 px-1.5 text-[10px] bg-muted text-muted-foreground border-0">
-                  {selectedBrief.position}
-                </Badge>
-                <Badge variant="outline" className={cn("text-[10px] h-5", statusStyles[selectedBrief.status].className)}>
-                  {statusStyles[selectedBrief.status].label}
-                </Badge>
-              </SheetDescription>
-            </SheetHeader>
-
-            <div className="px-4 pb-6 flex flex-col gap-4">
-              <div className="rounded-lg border border-border bg-background p-4">
-                <h3 className="text-xs font-semibold text-foreground mb-1 uppercase tracking-wider">
-                  Recommendation
-                </h3>
-                <span className={cn("text-sm font-semibold", getOutcomeColor(selectedBrief.recommendation))}>
-                  {selectedBrief.recommendation}
-                </span>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  {selectedBrief.summary}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-border bg-background p-4">
-                <h3 className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wider">
-                  Supporting Data
-                </h3>
-                <div className="grid grid-cols-2 gap-3">
-                  {selectedBrief.supportingData.map((dp) => (
-                    <div key={dp.label} className="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2">
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-muted-foreground">{dp.label}</span>
-                        <span className="text-xs font-semibold text-foreground">{dp.value}</span>
-                      </div>
-                      <span className={cn("", {
-                        "text-teal": dp.trend === "up",
-                        "text-red": dp.trend === "down",
-                        "text-muted-foreground": dp.trend === "stable",
-                      })}>
-                        {trendIcon[dp.trend]}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-red/30 bg-red/5 p-4">
-                <h3 className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertTriangle className="size-3 text-red" aria-hidden="true" />
-                  Risk Factors
-                </h3>
-                <ul className="flex flex-col gap-1.5">
-                  {selectedBrief.riskFactors.map((rf, i) => (
-                    <li key={i} className="text-xs text-muted-foreground flex items-start gap-2">
-                      <span className="mt-1.5 size-1 rounded-full bg-red shrink-0" aria-hidden="true" />
-                      {rf}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="flex gap-2">
-                <Button className="flex-1 bg-teal text-background hover:bg-teal/90 text-xs h-8">
-                  Approve
-                </Button>
-                <Button variant="outline" className="flex-1 border-border text-foreground text-xs h-8">
-                  Request Changes
-                </Button>
-                <Button variant="destructive" className="flex-1 text-xs h-8">
-                  Reject
-                </Button>
-              </div>
-            </div>
-          </SheetContent>
-        )}
-      </Sheet>
+      <DecisionBriefDialog
+        brief={selectedBrief}
+        open={!!selectedBrief}
+        onOpenChange={(o) => !o && setSelectedBrief(null)}
+        onFinalize={handleFinalize}
+      />
     </div>
   )
 }
