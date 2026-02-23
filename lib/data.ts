@@ -1,4 +1,4 @@
-import type { Athlete, AlertItem, DecisionEntry, DecisionBrief, AthleteDetail } from "./types"
+import type { Athlete, AlertItem, DecisionEntry, DecisionBrief, AthleteDetail, EscalationRule, TeamMember } from "./types"
 
 const owners = [
   { name: "Dr. Sarah Chen", avatar: "SC", role: "Head of Sports Medicine" },
@@ -39,19 +39,178 @@ export const athletes: Athlete[] = [
 ]
 
 export const alerts: AlertItem[] = [
-  { id: "a1", severity: "conflict", athleteName: "Liam Patterson", description: "Subjective wellness score trending up but load tolerance trending down — signals conflict in readiness indicators", timestamp: "12 min ago", athleteId: "3" },
-  { id: "a2", severity: "escalation", athleteName: "Noah Williams", description: "Medical clearance expired 48h ago. Athlete attempted modified training without updated clearance. Requires immediate review.", timestamp: "34 min ago", athleteId: "9" },
-  { id: "a3", severity: "conflict", athleteName: "Finn McCarthy", description: "GPS load data shows 130% of target volume while subjective score dropped to 4/10 — overload risk detected", timestamp: "1 hr ago", athleteId: "14" },
-  { id: "a4", severity: "escalation", athleteName: "Lucas Petrov", description: "Rehab progress stalled at 20% for 14 consecutive days. Orthopedic reassessment recommended.", timestamp: "2 hr ago", athleteId: "22" },
-  { id: "a5", severity: "conflict", athleteName: "Tomas Herrera", description: "Coach override detected — athlete marked available by coaching staff despite medical hold status", timestamp: "3 hr ago", athleteId: "8" },
+  {
+    id: "a1", severity: "conflict", alertType: "conflict", alertStatus: "active",
+    athleteName: "Liam Patterson", athleteId: "3",
+    description: "Subjective wellness score trending up but load tolerance trending down — signals conflict in readiness indicators",
+    timestamp: "12 min ago",
+    fullContext: "Liam Patterson's subjective self-report (6/10, trending up over 3 days) conflicts with objective load tolerance data (ACWR 1.42, trending into danger zone). This divergence suggests the athlete may feel recovered but is physiologically still adapting to recent training loads. The previous hamstring injury (6 weeks ago) elevates the risk of this mismatch. Sleep quality has also declined from 85% to 72% over the past week, which may explain the disconnect between perceived readiness and objective recovery metrics.",
+    conflictingData: {
+      sourceA: { label: "Subjective Wellness", value: "6/10 — trending up", source: "Athlete Self-Report (Feb 23, 06:15 AM)" },
+      sourceB: { label: "Acute:Chronic Ratio", value: "1.42 — danger zone", source: "Catapult GPS (Feb 23, 07:30 AM)" },
+    },
+    suggestedActions: ["Generate a Decision Brief to assess readiness", "Request updated medical note from team physician", "Schedule a coach-medical review meeting"],
+  },
+  {
+    id: "a2", severity: "escalation", alertType: "escalation", alertStatus: "active",
+    athleteName: "Noah Williams", athleteId: "9",
+    description: "Medical clearance expired 48h ago. Athlete attempted modified training without updated clearance. Requires immediate review.",
+    timestamp: "34 min ago",
+    fullContext: "Noah Williams (ACL reconstruction recovery, 35% rehab progress) was seen participating in a modified field session this morning despite his medical clearance having expired 48 hours ago. The coaching staff's training log shows he was included in the session plan. The last medical note (Dr. Santos, Feb 20) explicitly states 'Pool and gym work only until further notice.' This represents a protocol breach that requires immediate escalation to the Head of Medical and the coaching staff.",
+    conflictingData: {
+      sourceA: { label: "Medical Status", value: "Restricted — expired 48h ago", source: "Team Physician (Feb 20)" },
+      sourceB: { label: "Training Log", value: "Modified field session attended", source: "Coaching Staff (Feb 23, 08:00 AM)" },
+    },
+    suggestedActions: ["Immediately remove athlete from field activities", "Escalate to Head of Medical (Dr. Rivera)", "Document protocol breach in decision log", "Schedule urgent medical reassessment"],
+  },
+  {
+    id: "a3", severity: "conflict", alertType: "conflict", alertStatus: "active",
+    athleteName: "Finn McCarthy", athleteId: "14",
+    description: "GPS load data shows 130% of target volume while subjective score dropped to 4/10 — overload risk detected",
+    timestamp: "1 hr ago",
+    fullContext: "Finn McCarthy has been training at 130% of target GPS load volume across the last 3 sessions with no rest day scheduled in a 12-day period. His subjective wellness has declined sharply from 7/10 to 4/10 over 5 days, and recovery scores have dropped to 45%. The medical team has flagged fatigue concerns but the training schedule still shows a full session planned for today. This pattern strongly suggests overtraining and elevated injury risk.",
+    conflictingData: {
+      sourceA: { label: "Weekly Load", value: "2,800 AU — 130% of target", source: "Catapult GPS (Feb 23, 05:45 AM)" },
+      sourceB: { label: "Subjective Score", value: "4/10 — sharp decline", source: "Athlete Self-Report (Feb 23, 06:00 AM)" },
+    },
+    suggestedActions: ["Cancel today's full session for this athlete", "Prescribe recovery-only activities", "Generate Decision Brief for load modification"],
+  },
+  {
+    id: "a4", severity: "escalation", alertType: "escalation", alertStatus: "active",
+    athleteName: "Lucas Petrov", athleteId: "22",
+    description: "Rehab progress stalled at 20% for 14 consecutive days. Orthopedic reassessment recommended.",
+    timestamp: "2 hr ago",
+    fullContext: "Lucas Petrov's rehab progress has plateaued at 20% for 14 consecutive days with no milestone advancement. The last rehab note (K. Johnson, Feb 9) indicates difficulty with basic range-of-motion exercises. His subjective score has dropped to 2/10 and he reports persistent pain during all activities. This stall pattern may indicate a complication with the original injury that requires orthopedic reassessment and potential treatment plan revision.",
+    conflictingData: {
+      sourceA: { label: "Rehab Progress", value: "20% — stalled 14 days", source: "Rehab Lead (Feb 9)" },
+      sourceB: { label: "Expected Timeline", value: "Should be at 45% by now", source: "Original Rehab Protocol" },
+    },
+    suggestedActions: ["Schedule orthopedic reassessment", "Review and revise rehab protocol", "Consider imaging follow-up", "Escalate to Head of Medical"],
+  },
+  {
+    id: "a5", severity: "conflict", alertType: "conflict", alertStatus: "active",
+    athleteName: "Tomas Herrera", athleteId: "8",
+    description: "Coach override detected — athlete marked available by coaching staff despite medical hold status",
+    timestamp: "3 hr ago",
+    fullContext: "The medical team placed Tomas Herrera on caution status citing elevated GPS load (130% of target) and declining subjective wellness (5/10). However, coaching staff subsequently overrode this status to mark the athlete as available for today's full session without providing documented rationale. This represents a governance conflict between medical and coaching staff that must be resolved through the escalation pathway before the athlete can participate in any training activities.",
+    conflictingData: {
+      sourceA: { label: "Medical Status", value: "Caution — Pending Review", source: "Team Physician (Feb 23, 06:00 AM)" },
+      sourceB: { label: "Coach Override", value: "Marked as Available", source: "Coaching Staff (Feb 23, 07:15 AM)" },
+    },
+    suggestedActions: ["Require Head Coach to formally justify override", "Reinstate medical hold until conflict resolved", "Generate Decision Brief for formal resolution"],
+  },
+  {
+    id: "a6", severity: "conflict", alertType: "data-gap", alertStatus: "active",
+    athleteName: "Rafael Santos", athleteId: "25",
+    description: "New transfer missing all baseline data — medical intake, GPS sessions, and subjective reports not submitted",
+    timestamp: "5 hr ago",
+    fullContext: "Rafael Santos joined the roster 2 days ago as a new transfer. No medical intake assessment has been conducted, no GPS load data has been recorded, and no subjective self-reports have been submitted. Without any baseline data, the system cannot generate meaningful risk assessments or readiness recommendations. The athlete should be held from all team activities until baseline onboarding is complete.",
+    conflictingData: null,
+    suggestedActions: ["Schedule medical intake assessment immediately", "Assign GPS device for next training session", "Enroll athlete in daily subjective reporting", "Brief athlete on self-report protocol"],
+  },
+  {
+    id: "a7", severity: "escalation", alertType: "escalation", alertStatus: "resolved",
+    athleteName: "Mateo Rossi", athleteId: "12",
+    description: "Concussion protocol compliance flagged — athlete cleared for non-contact but was seen in contact drill",
+    timestamp: "1 day ago",
+    fullContext: "Mateo Rossi was observed participating in a contact drill during yesterday's afternoon session despite being on concussion protocol (day 5, non-contact only). The issue was immediately flagged and the athlete was removed from the drill. Medical staff confirmed no adverse symptoms. Protocol compliance has been reinforced with coaching staff.",
+    conflictingData: {
+      sourceA: { label: "Concussion Protocol", value: "Non-contact only (Day 5)", source: "Team Physician (Feb 20)" },
+      sourceB: { label: "Training Log", value: "Contact drill participation", source: "Coaching Staff (Feb 22, 3:30 PM)" },
+    },
+    suggestedActions: ["Resolved — athlete removed from drill", "Protocol reinforced with staff"],
+  },
 ]
 
 export const recentDecisions: DecisionEntry[] = [
-  { id: "d1", athleteId: "1", athleteName: "Marcus Rivera", outcome: "Cleared — Full Training", date: "2026-02-22", owner: owners[0], rationale: "All biomarkers within range. GPS load and wellness scores trending positively over 7-day window. No medical flags.", dataPoints: ["Subjective: 8/10", "Load: Optimal", "Medical: Cleared"] },
-  { id: "d2", athleteId: "5", athleteName: "Kai Tanaka", outcome: "Restricted — Modified Load", date: "2026-02-21", owner: owners[0], rationale: "Hamstring strain recovery on track but not yet meeting return-to-play velocity thresholds. Restrict to 70% intensity.", dataPoints: ["Rehab: 72%", "Subjective: 5/10", "Load: Elevated"] },
-  { id: "d3", athleteId: "9", athleteName: "Noah Williams", outcome: "Unavailable — Rehab Only", date: "2026-02-20", owner: owners[0], rationale: "ACL reconstruction recovery progressing but significant deficit in proprioception testing. Pool and gym work only.", dataPoints: ["Rehab: 35%", "Subjective: 3/10", "Medical: Restricted"] },
-  { id: "d4", athleteId: "12", athleteName: "Mateo Rossi", outcome: "Restricted — Non-Contact", date: "2026-02-20", owner: owners[2], rationale: "Concussion protocol day 5. Symptom-free at rest but reports headache with exertion above 75% MHR.", dataPoints: ["Rehab: 58%", "Subjective: 6/10", "Medical: Caution"] },
-  { id: "d5", athleteId: "17", athleteName: "Sami Al-Rashid", outcome: "Restricted — Modified Load", date: "2026-02-19", owner: owners[0], rationale: "Ankle sprain recovery. Cleared for straight-line running. No change of direction or contact until next assessment.", dataPoints: ["Rehab: 80%", "Subjective: 5/10", "Load: Elevated"] },
+  {
+    id: "d1", athleteId: "1", athleteName: "Marcus Rivera", avatar: "MR", position: "FW",
+    decisionType: "Readiness", outcome: "Cleared — Full Training", date: "2026-02-22",
+    owner: owners[0], confidence: 94, conflictsCount: 0, outcomeTracking: "Successful Return",
+    rationale: "All biomarkers within range. GPS load and wellness scores trending positively over 7-day window. No medical flags. Athlete has been symptom-free for 14 consecutive days with progressive load increases well tolerated.",
+    keyFactors: ["All biomarkers in range", "Positive 7-day trend", "No medical flags"],
+    tradeOffs: "None identified — all data sources align on full clearance.",
+    dissentingViews: "None.",
+    dataPoints: ["Subjective: 8/10", "Load: Optimal", "Medical: Cleared", "ACWR: 1.05"],
+    linkedOutcome: "Athlete completed full training session without incident. Match day performance metrics within expected range.",
+  },
+  {
+    id: "d2", athleteId: "5", athleteName: "Kai Tanaka", avatar: "KT", position: "DF",
+    decisionType: "Return-to-Play", outcome: "Restricted — Modified Load", date: "2026-02-21",
+    owner: owners[0], confidence: 61, conflictsCount: 1, outcomeTracking: "Pending",
+    rationale: "Hamstring strain recovery on track but not yet meeting return-to-play velocity thresholds. Restrict to 70% intensity. Re-evaluate after 48-hour window with updated GPS and subjective data.",
+    keyFactors: ["Rehab progress at 72%", "Velocity threshold not met", "Subjective score declining"],
+    tradeOffs: "Restricting load delays match readiness but reduces re-injury risk. Coach preference is to accelerate timeline for upcoming fixture.",
+    dissentingViews: "Head Coach suggested full training based on athlete's verbal readiness. Medical team disagreed citing incomplete velocity testing.",
+    dataPoints: ["Rehab: 72%", "Subjective: 5/10", "Load: Elevated", "Sprint Velocity: 85% of baseline"],
+    linkedOutcome: null,
+  },
+  {
+    id: "d3", athleteId: "9", athleteName: "Noah Williams", avatar: "NW", position: "FW",
+    decisionType: "Return-to-Play", outcome: "Unavailable — Rehab Only", date: "2026-02-20",
+    owner: owners[0], confidence: 12, conflictsCount: 2, outcomeTracking: "Pending",
+    rationale: "ACL reconstruction recovery progressing but significant deficit in proprioception testing. Pool and gym work only. Weekly reassessment required with orthopedic sign-off before any field progression.",
+    keyFactors: ["ACL reconstruction (week 8)", "Proprioception deficit", "Medical restriction active"],
+    tradeOffs: "Extended rehab-only period delays return timeline but is medically necessary. Rushing progression risks graft failure.",
+    dissentingViews: "Athlete expressed frustration with pace. Rehab lead supports current conservative approach.",
+    dataPoints: ["Rehab: 35%", "Subjective: 3/10", "Medical: Restricted", "Proprioception: 60% of baseline"],
+    linkedOutcome: null,
+  },
+  {
+    id: "d4", athleteId: "12", athleteName: "Mateo Rossi", avatar: "MRo", position: "FW",
+    decisionType: "Load Modification", outcome: "Restricted — Non-Contact", date: "2026-02-20",
+    owner: owners[2], confidence: 55, conflictsCount: 1, outcomeTracking: "Successful Return",
+    rationale: "Concussion protocol day 5. Symptom-free at rest but reports headache with exertion above 75% MHR. Non-contact training only with heart rate monitoring. Step-down if symptoms recur.",
+    keyFactors: ["Concussion protocol (day 5)", "Exertional headache at 75% MHR", "Symptom-free at rest"],
+    tradeOffs: "Non-contact restriction prevents match readiness but follows concussion protocol guidelines. Athlete may miss next fixture.",
+    dissentingViews: "Coaching staff noted athlete 'looks fine' visually but agreed to follow protocol.",
+    dataPoints: ["Rehab: 58%", "Subjective: 6/10", "Medical: Caution", "HR Threshold: 75% MHR"],
+    linkedOutcome: "Athlete progressed through protocol. Cleared for full contact on Feb 24 after symptom-free exertion test.",
+  },
+  {
+    id: "d5", athleteId: "17", athleteName: "Sami Al-Rashid", avatar: "SA", position: "DF",
+    decisionType: "Return-to-Play", outcome: "Restricted — Modified Load", date: "2026-02-19",
+    owner: owners[0], confidence: 64, conflictsCount: 0, outcomeTracking: "Pending",
+    rationale: "Ankle sprain recovery. Cleared for straight-line running. No change of direction or contact until next assessment. Force plate testing shows 15% bilateral deficit remaining.",
+    keyFactors: ["Ankle sprain recovery", "Straight-line running cleared", "Bilateral force deficit"],
+    tradeOffs: "Restricting change of direction delays tactical integration. Progressing too fast risks ankle instability.",
+    dissentingViews: "None — all staff agree on conservative approach given bilateral deficit.",
+    dataPoints: ["Rehab: 80%", "Subjective: 5/10", "Load: Elevated", "Force Plate: 85% bilateral"],
+    linkedOutcome: null,
+  },
+  {
+    id: "d6", athleteId: "4", athleteName: "Andre Silva", avatar: "AS", position: "MF",
+    decisionType: "Readiness", outcome: "Cleared — Full Training", date: "2026-02-18",
+    owner: owners[2], confidence: 88, conflictsCount: 0, outcomeTracking: "Successful Return",
+    rationale: "Routine readiness assessment. All indicators green. Load management has been excellent with ACWR at 1.05. Subjective wellness consistently above 7/10. No medical concerns.",
+    keyFactors: ["ACWR at 1.05", "Subjective consistently 7+", "No medical concerns"],
+    tradeOffs: "None identified.",
+    dissentingViews: "None.",
+    dataPoints: ["Subjective: 7/10", "Load: Optimal", "Medical: Cleared", "ACWR: 1.05"],
+    linkedOutcome: "Full participation in training and match. No issues reported.",
+  },
+  {
+    id: "d7", athleteId: "20", athleteName: "Hugo Moreau", avatar: "HM", position: "FW",
+    decisionType: "Load Modification", outcome: "Restricted — Modified Load", date: "2026-02-17",
+    owner: owners[2], confidence: 58, conflictsCount: 1, outcomeTracking: "Re-injury",
+    rationale: "Quad tightness reported post-match. Reduced to 60% training load for 48 hours. Ice and compression protocol prescribed. Re-evaluate before next session.",
+    keyFactors: ["Post-match quad tightness", "Precautionary load reduction", "48-hour monitoring window"],
+    tradeOffs: "Reducing load removes athlete from full tactical preparation. Risk of progression to strain if ignored.",
+    dissentingViews: "Athlete downplayed discomfort but agreed to modified load after medical consultation.",
+    dataPoints: ["Subjective: 6/10", "Load: Elevated", "Medical: Caution", "Muscle screening: Tight"],
+    linkedOutcome: "Athlete experienced quad strain during modified session on Feb 19. Moved to rehab program.",
+  },
+  {
+    id: "d8", athleteId: "22", athleteName: "Lucas Petrov", avatar: "LPe", position: "DF",
+    decisionType: "Return-to-Play", outcome: "Unavailable — Medical Hold", date: "2026-02-16",
+    owner: owners[3], confidence: 8, conflictsCount: 0, outcomeTracking: "Pending",
+    rationale: "Post-surgical recovery (knee). Too early for any field activity. Continue gym and pool rehabilitation only. Monthly orthopedic review scheduled.",
+    keyFactors: ["Post-surgical recovery", "Rehab progress stalled at 20%", "Subjective score 2/10"],
+    tradeOffs: "Extended medical hold is necessary. No alternative approach available until orthopedic reassessment.",
+    dissentingViews: "None — all parties agree on current restrictions.",
+    dataPoints: ["Rehab: 20%", "Subjective: 2/10", "Medical: Restricted", "Post-surgical week 6"],
+    linkedOutcome: null,
+  },
 ]
 
 export const decisionBriefs: DecisionBrief[] = [
@@ -360,3 +519,32 @@ export function getStatusCounts() {
   const pending = athletes.filter(a => a.status === "Pending").length
   return { total: athletes.length, available, modified, unavailable, pending }
 }
+
+// --- Settings Data ---
+
+export const escalationRules: EscalationRule[] = [
+  { id: "er1", role: "Team Physician", deadlineHours: 4, escalationRecipient: "Head of Sports Medicine", autoEscalate: true },
+  { id: "er2", role: "Head of Sports Medicine", deadlineHours: 6, escalationRecipient: "Head of Medical", autoEscalate: true },
+  { id: "er3", role: "Rehab Lead", deadlineHours: 8, escalationRecipient: "Performance Director", autoEscalate: false },
+  { id: "er4", role: "Head Coach", deadlineHours: 4, escalationRecipient: "Technical Director", autoEscalate: true },
+  { id: "er5", role: "Performance Director", deadlineHours: 12, escalationRecipient: "Technical Director", autoEscalate: false },
+]
+
+export const teamMembers: TeamMember[] = [
+  { id: "tm1", name: "Dr. Sarah Chen", role: "Head of Sports Medicine", email: "s.chen@apexfc.com", avatar: "SC" },
+  { id: "tm2", name: "Mark Torres", role: "Performance Director", email: "m.torres@apexfc.com", avatar: "MT" },
+  { id: "tm3", name: "James Wright", role: "Head Coach", email: "j.wright@apexfc.com", avatar: "JW" },
+  { id: "tm4", name: "Lisa Park", role: "Rehab Lead", email: "l.park@apexfc.com", avatar: "LP" },
+  { id: "tm5", name: "Dr. Santos", role: "Team Physician", email: "d.santos@apexfc.com", avatar: "DS" },
+  { id: "tm6", name: "K. Johnson", role: "Sports Science Lead", email: "k.johnson@apexfc.com", avatar: "KJ" },
+  { id: "tm7", name: "Dr. Rivera", role: "Head Athletic Trainer", email: "d.rivera@apexfc.com", avatar: "DR" },
+]
+
+export const dataSources = [
+  { id: "ds1", name: "GPS / Load — Catapult", status: "connected" as const, lastSync: "2 min ago" },
+  { id: "ds2", name: "Medical — EMR", status: "connected" as const, lastSync: "15 min ago" },
+  { id: "ds3", name: "Subjective — Internal", status: "connected" as const, lastSync: "3 hr ago" },
+  { id: "ds4", name: "Rehab — Internal", status: "connected" as const, lastSync: "1 hr ago" },
+  { id: "ds5", name: "Force Plate — Vald", status: "disconnected" as const, lastSync: "N/A" },
+  { id: "ds6", name: "Sleep — Whoop", status: "error" as const, lastSync: "Auth expired 2 days ago" },
+]

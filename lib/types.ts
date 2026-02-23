@@ -21,24 +21,61 @@ export interface Athlete {
   owner: { name: string; avatar: string; role: string }
 }
 
+export type AlertStatus = "active" | "dismissed" | "resolved"
+export type AlertType = "conflict" | "escalation" | "data-gap"
+
 export interface AlertItem {
   id: string
   severity: AlertSeverity
+  alertType: AlertType
+  alertStatus: AlertStatus
   athleteName: string
+  athleteId: string
   description: string
   timestamp: string
-  athleteId: string
+  fullContext: string
+  conflictingData: { sourceA: { label: string; value: string; source: string }; sourceB: { label: string; value: string; source: string } } | null
+  suggestedActions: string[]
 }
+
+export type DecisionType = "Readiness" | "Return-to-Play" | "Load Modification"
+export type OutcomeTracking = "Successful Return" | "Re-injury" | "Pending" | "N/A"
 
 export interface DecisionEntry {
   id: string
   athleteId: string
   athleteName: string
+  avatar: string
+  position: string
+  decisionType: DecisionType
   outcome: DecisionOutcome
   date: string
   owner: { name: string; avatar: string; role: string }
+  confidence: number
+  conflictsCount: number
+  outcomeTracking: OutcomeTracking
   rationale: string
+  keyFactors: string[]
+  tradeOffs: string
+  dissentingViews: string
   dataPoints: string[]
+  linkedOutcome: string | null
+}
+
+export interface EscalationRule {
+  id: string
+  role: string
+  deadlineHours: number
+  escalationRecipient: string
+  autoEscalate: boolean
+}
+
+export interface TeamMember {
+  id: string
+  name: string
+  role: string
+  email: string
+  avatar: string
 }
 
 export type BriefStatus = "draft" | "pending-review" | "finalized"
