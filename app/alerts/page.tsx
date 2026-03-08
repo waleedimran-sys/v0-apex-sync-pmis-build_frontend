@@ -12,6 +12,7 @@ import {
 import { alerts as allAlerts } from "@/lib/data"
 import type { AlertItem, AlertStatus, AlertType } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { generateBrief, checkConflicts } from "@/lib/api"
 import Link from "next/link"
 
 function getSeverityIcon(alert: AlertItem) {
@@ -291,10 +292,22 @@ function AlertDetailPanel({ alert, status, onDismiss }: { alert: AlertItem; stat
               <ExternalLink className="size-3" aria-hidden="true" /> Go to Athlete
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5 border-border text-foreground bg-transparent hover:bg-muted">
-            <Link href={`/briefs`}>
-              <FileText className="size-3" aria-hidden="true" /> Generate Brief
-            </Link>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="h-8 text-xs gap-1.5 border-border text-foreground bg-transparent hover:bg-muted"
+            onClick={async () => {
+              await generateBrief({
+                athleteId: alert.athleteId,
+                athleteName: alert.athleteName,
+                position: "",
+                requestedBy: "Dr. Sarah Chen",
+                timestamp: new Date().toISOString(),
+              })
+              window.location.href = "/briefs"
+            }}
+          >
+            <FileText className="size-3" aria-hidden="true" /> Generate Brief
           </Button>
         </div>
       </div>

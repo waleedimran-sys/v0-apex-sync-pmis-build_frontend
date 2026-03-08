@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/tooltip"
 import type { Athlete } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { generateBrief } from "@/lib/api"
 
 const statusConfig = {
   Available: { className: "bg-teal/15 text-teal border-teal/30" },
@@ -234,8 +235,15 @@ export function ReadinessTable({
                     <Button
                       size="sm"
                       className="h-6 text-xs px-2.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation()
+                        await generateBrief({
+                          athleteId: athlete.id,
+                          athleteName: athlete.name,
+                          position: athlete.positionAbbr,
+                          requestedBy: "Dr. Sarah Chen",
+                          timestamp: new Date().toISOString(),
+                        })
                         onSelectAthlete(athlete)
                       }}
                     >

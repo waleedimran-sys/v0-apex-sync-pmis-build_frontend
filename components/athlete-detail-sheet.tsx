@@ -16,6 +16,7 @@ import { FileText, History } from "lucide-react"
 import type { Athlete } from "@/lib/types"
 import { getAthleteDetail } from "@/lib/data"
 import { cn } from "@/lib/utils"
+import { generateBrief } from "@/lib/api"
 import { OverviewTab } from "@/components/athlete-detail/overview-tab"
 import { MedicalTab } from "@/components/athlete-detail/medical-tab"
 import { LoadTab } from "@/components/athlete-detail/load-tab"
@@ -72,7 +73,20 @@ export function AthleteDetailSheet({
             </div>
           </div>
           <div className="flex gap-2 mt-3">
-            <Button size="sm" className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button 
+              size="sm" 
+              className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={async () => {
+                await generateBrief({
+                  athleteId: athlete.id,
+                  athleteName: athlete.name,
+                  position: athlete.positionAbbr,
+                  requestedBy: "Dr. Sarah Chen",
+                  timestamp: new Date().toISOString(),
+                })
+                window.location.href = "/briefs"
+              }}
+            >
               <FileText className="size-3" aria-hidden="true" />
               Generate Decision Brief
             </Button>

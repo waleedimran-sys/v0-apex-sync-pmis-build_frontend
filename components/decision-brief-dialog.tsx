@@ -37,6 +37,7 @@ import {
 import { Progress } from "@/components/ui/progress"
 import type { DecisionBrief, DecisionChoice, BriefRationale } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { finalizeDecision } from "@/lib/api"
 
 const statusStyles: Record<DecisionBrief["status"], { label: string; className: string }> = {
   draft: { label: "Draft", className: "bg-blue/15 text-blue border-blue/30" },
@@ -142,7 +143,7 @@ export function DecisionBriefDialog({ brief, open, onOpenChange, onFinalize }: D
     setShowConfirmation(true)
   }
 
-  function handleConfirmFinalize() {
+  async function handleConfirmFinalize() {
     if (!selectedDecision) return
     const rationale: BriefRationale = {
       decision: selectedDecision,
@@ -152,6 +153,21 @@ export function DecisionBriefDialog({ brief, open, onOpenChange, onFinalize }: D
       submittedAt: new Date().toISOString(),
       submittedBy: "Dr. Sarah Chen",
     }
+    
+    // Call the finalize-decision webhook
+    await finalizeDecision({
+      briefId: brief.id,
+      athleteId: brief.athleteId,
+      athleteName: brief.athleteName,
+      decision: selectedDecision,
+      keyFactors: selectedFactors,
+      tradeOffs,
+      dissentingViews,
+      submittedBy: "Dr. Sarah Chen",
+      submittedAt: rationale.submittedAt,
+      confidence: brief.confidence,
+    })
+    
     setLocalRationale(rationale)
     setLocalStatus("finalized")
     setShowConfirmation(false)
