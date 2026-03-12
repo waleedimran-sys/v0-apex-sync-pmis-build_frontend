@@ -1,19 +1,35 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { AlertTriangle, Octagon, Bell, CheckCircle2, FileWarning, ExternalLink, FileText, X } from "lucide-react"
+import { AlertTriangle, Octagon, Bell, CheckCircle2, FileWarning, ExternalLink, X, ChevronDown, Check } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { alerts as allAlerts } from "@/lib/data"
 import type { AlertItem, AlertStatus, AlertType } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { generateBrief, checkConflicts } from "@/lib/api"
+import { confirmDismissAlert } from "@/lib/api"
 import Link from "next/link"
+
+const dismissReasons = [
+  { value: "ALREADY_ADDRESSED", label: "Already reviewed and addressed" },
+  { value: "OUTDATED_DATA", label: "Source data is outdated" },
+  { value: "CLINICAL_CONTEXT", label: "Clinical context explains the apparent conflict" },
+  { value: "FALSE_POSITIVE", label: "Rule fired incorrectly (false positive)" },
+  { value: "OTHER", label: "Other — specify below" },
+] as const
 
 function getSeverityIcon(alert: AlertItem) {
   if (alert.alertType === "escalation") return <Octagon className="size-4 text-red shrink-0" aria-label="Escalation" />
@@ -37,32 +53,199 @@ function getStatusLabel(status: AlertStatus) {
   }
 }
 
+function ConfirmPopover({ 
+  onConfirm 
+}: { 
+  onConfirm: (note: string) => void 
+}) {
+  const [note, setNote] = useState("")
+  const [open, setOpen] = useState(false)
+
+  const handleConfirm = () => {
+    onConfirm(note)
+    setNote("")
+    setOpen(false)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs px-2.5 border-amber/50 text-amber hover:bg-amber/10"
+        >
+          Confirm
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 bg-popover text-popover-foreground border-border" align="end">
+        <div className="flex flex-col gap-3">
+          <div>
+            <p className="text-xs font-medium text-foreground">Mark this conflict as real and unresolved?</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">This will keep the alert active for monitoring.</p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="confirm-note" className="text-[10px] text-muted-foreground">
+              Note <span className="text-red">*</span>
+            </Label>
+            <Textarea
+              id="confirm-note"
+              placeholder="Add context about this conflict..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="min-h-[60px] text-xs bg-background border-border"
+            />
+          </div>
+          <Button
+            size="sm"
+            className="h-7 text-xs bg-amber text-amber-foreground hover:bg-amber/90"
+            disabled={!note.trim()}
+            onClick={handleConfirm}
+          >
+            Submit
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function DismissPopover({ 
+  onDismiss 
+}: { 
+  onDismiss: (reasonCode: string, note?: string) => void 
+}) {
+  const [reason, setReason] = useState("")
+  const [note, setNote] = useState("")
+  const [open, setOpen] = useState(false)
+
+  const handleDismiss = () => {
+    onDismiss(reason, reason === "OTHER" ? note : undefined)
+    setReason("")
+    setNote("")
+    setOpen(false)
+  }
+
+  const isValid = reason !== "" && (reason !== "OTHER" || note.trim() !== "")
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 text-xs px-2.5 text-muted-foreground hover:text-foreground"
+        >
+          Dismiss
+          <ChevronDown className="size-3 ml-1" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 bg-popover text-popover-foreground border-border" align="end">
+        <div className="flex flex-col gap-3">
+          <p className="text-xs font-medium text-foreground">Why are you dismissing this alert?</p>
+          <RadioGroup value={reason} onValueChange={setReason}>
+            <div className="flex flex-col gap-1.5">
+              {dismissReasons.map((r) => (
+                <label
+                  key={r.value}
+                  className={cn(
+                    "flex items-center gap-2 rounded-md border p-2 cursor-pointer transition-colors",
+                    reason === r.value
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:bg-muted/30"
+                  )}
+                >
+                  <RadioGroupItem value={r.value} id={r.value} className="shrink-0" />
+                  <span className="text-[11px] text-foreground">{r.label}</span>
+                </label>
+              ))}
+            </div>
+          </RadioGroup>
+          {reason === "OTHER" && (
+            <Textarea
+              placeholder="Please specify..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="min-h-[50px] text-xs bg-background border-border"
+            />
+          )}
+          <Button
+            size="sm"
+            className="h-7 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+            disabled={!isValid}
+            onClick={handleDismiss}
+          >
+            Submit Dismissal
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export default function AlertsPage() {
   const [alertStates, setAlertStates] = useState<Map<string, AlertStatus>>(() => {
     const map = new Map<string, AlertStatus>()
     allAlerts.forEach((a) => map.set(a.id, a.alertStatus))
     return map
   })
+  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set())
   const [selectedId, setSelectedId] = useState<string | null>(allAlerts.find(a => a.alertStatus === "active")?.id ?? null)
   const [statusFilter, setStatusFilter] = useState<string>("active")
   const [typeFilter, setTypeFilter] = useState<string>("all")
 
   const getStatus = (id: string): AlertStatus => alertStates.get(id) ?? "active"
 
+  // Sort by severity for active alerts
+  const sortedAlerts = useMemo(() => {
+    const severityOrder = { escalation: 0, conflict: 1, "data-gap": 2 }
+    return [...allAlerts].sort((a, b) => {
+      const statusA = getStatus(a.id)
+      const statusB = getStatus(b.id)
+      // Active alerts first
+      if (statusA === "active" && statusB !== "active") return -1
+      if (statusA !== "active" && statusB === "active") return 1
+      // Then by severity
+      return severityOrder[a.alertType] - severityOrder[b.alertType]
+    })
+  }, [alertStates])
+
   const filtered = useMemo(() => {
-    return allAlerts.filter((a) => {
+    return sortedAlerts.filter((a) => {
       const s = getStatus(a.id)
       if (statusFilter !== "all" && s !== statusFilter) return false
       if (typeFilter !== "all" && a.alertType !== typeFilter) return false
       return true
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, typeFilter, alertStates])
+  }, [statusFilter, typeFilter, alertStates, sortedAlerts])
 
   const selectedAlert = allAlerts.find((a) => a.id === selectedId) ?? null
 
-  const dismiss = (id: string) => {
-    setAlertStates((prev) => { const m = new Map(prev); m.set(id, "dismissed"); return m })
+  const handleConfirm = async (alert: AlertItem, note: string) => {
+    await confirmDismissAlert({
+      alertId: alert.id,
+      athleteId: alert.athleteId,
+      action: "confirm",
+      reasonCode: "CONFLICT_REAL",
+      note,
+      performedBy: "Dr. Sarah Chen",
+      timestamp: new Date().toISOString(),
+    })
+    setConfirmedIds(prev => new Set(prev).add(alert.id))
+  }
+
+  const handleDismiss = async (alert: AlertItem, reasonCode: string, note?: string) => {
+    await confirmDismissAlert({
+      alertId: alert.id,
+      athleteId: alert.athleteId,
+      action: "dismiss",
+      reasonCode,
+      note,
+      performedBy: "Dr. Sarah Chen",
+      timestamp: new Date().toISOString(),
+    })
+    setAlertStates((prev) => { const m = new Map(prev); m.set(alert.id, "dismissed"); return m })
   }
 
   const activeCount = allAlerts.filter((a) => getStatus(a.id) === "active").length
@@ -139,6 +322,7 @@ export default function AlertsPage() {
               const currentStatus = getStatus(alert.id)
               const isSelected = selectedId === alert.id
               const isActive = currentStatus === "active"
+              const isConfirmed = confirmedIds.has(alert.id)
               const sev = getSeverityLabel(alert.alertType)
               const stat = getStatusLabel(currentStatus)
 
@@ -150,7 +334,8 @@ export default function AlertsPage() {
                     isSelected
                       ? "border-primary/40 bg-primary/5"
                       : "border-border bg-card hover:bg-muted/30",
-                    !isActive && "opacity-60"
+                    !isActive && "opacity-60",
+                    isConfirmed && "ring-2 ring-amber/50"
                   )}
                   onClick={() => setSelectedId(alert.id)}
                   tabIndex={0}
@@ -169,23 +354,30 @@ export default function AlertsPage() {
                           <Badge variant="outline" className={cn("text-[9px] h-4", stat.cls)}>{stat.label}</Badge>
                         )}
                       </div>
+                      <span className="text-[10px] text-muted-foreground/70 font-mono">RULE_{alert.id.toUpperCase()}</span>
                       <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
                         {alert.description}
                       </p>
+                      {alert.conflictingData && (
+                        <p className="text-[10px] text-muted-foreground">
+                          {alert.conflictingData.sourceA.value} | {alert.conflictingData.sourceB.value}
+                        </p>
+                      )}
                       <div className="flex items-center justify-between mt-0.5">
                         <span className="text-[10px] text-muted-foreground/70">{alert.timestamp}</span>
                         {isActive && (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              size="sm" variant="ghost"
-                              className="h-5 text-[10px] px-1.5 text-muted-foreground hover:text-foreground"
-                              onClick={(e) => { e.stopPropagation(); dismiss(alert.id) }}
-                            >
-                              Dismiss
-                            </Button>
+                          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <ConfirmPopover onConfirm={(note) => handleConfirm(alert, note)} />
+                            <DismissPopover onDismiss={(reason, note) => handleDismiss(alert, reason, note)} />
                           </div>
                         )}
                       </div>
+                      {isConfirmed && (
+                        <div className="flex items-center gap-1 mt-1 text-amber">
+                          <Check className="size-3" />
+                          <span className="text-[10px] font-medium">Confirmed — Monitoring</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </Card>
@@ -197,7 +389,13 @@ export default function AlertsPage() {
         {/* RIGHT COLUMN — Alert Detail */}
         <Card className="flex flex-col border-border bg-card overflow-y-auto p-0">
           {selectedAlert ? (
-            <AlertDetailPanel alert={selectedAlert} status={getStatus(selectedAlert.id)} onDismiss={() => dismiss(selectedAlert.id)} />
+            <AlertDetailPanel 
+              alert={selectedAlert} 
+              status={getStatus(selectedAlert.id)} 
+              isConfirmed={confirmedIds.has(selectedAlert.id)}
+              onConfirm={(note) => handleConfirm(selectedAlert, note)}
+              onDismiss={(reason, note) => handleDismiss(selectedAlert, reason, note)}
+            />
           ) : (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
               <Bell className="size-10 opacity-30" />
@@ -210,7 +408,19 @@ export default function AlertsPage() {
   )
 }
 
-function AlertDetailPanel({ alert, status, onDismiss }: { alert: AlertItem; status: AlertStatus; onDismiss: () => void }) {
+function AlertDetailPanel({ 
+  alert, 
+  status, 
+  isConfirmed,
+  onConfirm,
+  onDismiss 
+}: { 
+  alert: AlertItem
+  status: AlertStatus
+  isConfirmed: boolean
+  onConfirm: (note: string) => void
+  onDismiss: (reasonCode: string, note?: string) => void
+}) {
   const sev = getSeverityLabel(alert.alertType)
 
   return (
@@ -226,14 +436,25 @@ function AlertDetailPanel({ alert, status, onDismiss }: { alert: AlertItem; stat
               <Badge variant="outline" className={cn("text-[10px] h-5", getStatusLabel(status).cls)}>{getStatusLabel(status).label}</Badge>
             )}
           </div>
-          <span className="text-[11px] text-muted-foreground">{alert.timestamp}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-muted-foreground font-mono">RULE_{alert.id.toUpperCase()}</span>
+            <span className="text-[10px] text-muted-foreground">{alert.timestamp}</span>
+          </div>
         </div>
         {status === "active" && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground" onClick={onDismiss}>
-            <X className="size-3" /> Dismiss
-          </Button>
+          <div className="flex items-center gap-2">
+            <ConfirmPopover onConfirm={onConfirm} />
+            <DismissPopover onDismiss={onDismiss} />
+          </div>
         )}
       </div>
+
+      {isConfirmed && (
+        <div className="flex items-center gap-2 px-5 py-2 bg-amber/10 border-b border-amber/30">
+          <Check className="size-4 text-amber" />
+          <span className="text-xs font-medium text-amber">Confirmed — Monitoring</span>
+        </div>
+      )}
 
       <div className="flex flex-col gap-5 px-5 py-4">
         {/* Full Context */}
@@ -291,23 +512,6 @@ function AlertDetailPanel({ alert, status, onDismiss }: { alert: AlertItem; stat
             <Link href={`/athletes`}>
               <ExternalLink className="size-3" aria-hidden="true" /> Go to Athlete
             </Link>
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="h-8 text-xs gap-1.5 border-border text-foreground bg-transparent hover:bg-muted"
-            onClick={async () => {
-              await generateBrief({
-                athleteId: alert.athleteId,
-                athleteName: alert.athleteName,
-                position: "",
-                requestedBy: "Dr. Sarah Chen",
-                timestamp: new Date().toISOString(),
-              })
-              window.location.href = "/briefs"
-            }}
-          >
-            <FileText className="size-3" aria-hidden="true" /> Generate Brief
           </Button>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import {
   LayoutGrid,
   Users,
-  FileText,
+  Upload,
   History,
   Bell,
   Settings,
@@ -21,8 +21,8 @@ import {
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
+  { href: "/upload", label: "Upload Data", icon: Upload },
   { href: "/athletes", label: "Athletes", icon: Users },
-  { href: "/briefs", label: "Decision Briefs", icon: FileText },
   { href: "/log", label: "Decision Log", icon: History },
   { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/settings", label: "Settings", icon: Settings },

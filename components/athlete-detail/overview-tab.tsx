@@ -13,8 +13,9 @@ import {
   Minus,
   ChevronDown,
   ChevronUp,
+  Circle,
 } from "lucide-react"
-import type { AthleteDetail, ConfidenceLevel } from "@/lib/types"
+import type { AthleteDetail, ConfidenceLevel, DataFreshness } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 
@@ -44,6 +45,50 @@ function TrendIcon({ trend }: { trend: "up" | "down" | "stable" }) {
   if (trend === "up") return <TrendingUp className="size-3 text-amber" aria-label="Trending up" />
   if (trend === "down") return <TrendingDown className="size-3 text-red" aria-label="Trending down" />
   return <Minus className="size-3 text-muted-foreground" aria-label="Stable" />
+}
+
+function DataFreshnessCard({ freshness }: { freshness: DataFreshness }) {
+  const { domains } = freshness
+
+  const rows = [
+    { label: "GPS Load", data: domains.gps, threshold: "< 48h" },
+    { label: "Rehab", data: domains.rehab, threshold: "< 72h" },
+    { label: "Medical", data: domains.medical, threshold: "< 5 days" },
+    { label: "Subjective", data: domains.subjective, threshold: "< 24h" },
+  ]
+
+  return (
+    <div className="rounded-lg border border-border bg-background">
+      <div className="p-3 border-b border-border">
+        <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">Data Freshness</h3>
+      </div>
+      <div className="divide-y divide-border">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center justify-between px-3 py-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-foreground">{row.label}</span>
+              <span className="text-[10px] text-muted-foreground">({row.threshold})</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={cn(
+                "text-xs",
+                row.data.isMissing ? "text-red" : row.data.isStale ? "text-amber" : "text-muted-foreground"
+              )}>
+                {row.data.lastUpdated}
+              </span>
+              <Circle
+                className={cn(
+                  "size-2",
+                  row.data.isMissing ? "fill-red text-red" : row.data.isStale ? "fill-amber text-amber" : "fill-teal text-teal"
+                )}
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function ReadinessSummaryCard({ detail }: { detail: AthleteDetail }) {
@@ -241,14 +286,27 @@ function OwnershipPanel({ detail, owner }: { detail: AthleteDetail; owner: { nam
   )
 }
 
-export function OverviewTab({ detail, owner }: { detail: AthleteDetail; owner: { name: string; avatar: string; role: string } }) {
+export function OverviewTab({ 
+  detail, 
+  owner, 
+  dataFreshness 
+}: { 
+  detail: AthleteDetail
+  owner: { name: string; avatar: string; role: string }
+  dataFreshness?: DataFreshness
+}) {
   return (
     <div className="flex flex-col gap-4">
+      {/* Data Freshness Card - shown above everything if provided */}
+      {dataFreshness && <DataFreshnessCard freshness={dataFreshness} />}
+      
       <ReadinessSummaryCard detail={detail} />
+      
       <div>
-        <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-2">Conflicts & Uncertainty</h3>
+        <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-2">Conflicts & Alerts</h3>
         <ConflictsPanel detail={detail} />
       </div>
+      
       <OwnershipPanel detail={detail} owner={owner} />
     </div>
   )

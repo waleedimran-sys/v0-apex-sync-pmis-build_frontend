@@ -6,12 +6,19 @@ import { ActiveAlerts } from "@/components/dashboard/active-alerts"
 import { ReadinessTable } from "@/components/dashboard/readiness-table"
 import { RecentDecisions } from "@/components/dashboard/recent-decisions"
 import { AthleteDetailSheet } from "@/components/athlete-detail-sheet"
+import { RecordDecisionSheet } from "@/components/record-decision-sheet"
 import { athletes, alerts, recentDecisions, getStatusCounts } from "@/lib/data"
 import type { Athlete } from "@/lib/types"
 
 export default function DashboardPage() {
   const counts = getStatusCounts()
   const [selectedAthlete, setSelectedAthlete] = useState<Athlete | null>(null)
+  const [recordDecisionAthlete, setRecordDecisionAthlete] = useState<Athlete | null>(null)
+
+  const handleRecordDecision = (athlete: Athlete) => {
+    setSelectedAthlete(null) // Close detail sheet if open
+    setRecordDecisionAthlete(athlete)
+  }
 
   return (
     <div className="flex gap-6">
@@ -27,6 +34,7 @@ export default function DashboardPage() {
         <ReadinessTable
           athletes={athletes}
           onSelectAthlete={setSelectedAthlete}
+          onRecordDecision={handleRecordDecision}
         />
       </div>
       <div className="hidden xl:block w-72 shrink-0">
@@ -34,10 +42,21 @@ export default function DashboardPage() {
           <RecentDecisions decisions={recentDecisions} />
         </div>
       </div>
+      
       <AthleteDetailSheet
         athlete={selectedAthlete}
         open={!!selectedAthlete}
         onClose={() => setSelectedAthlete(null)}
+        onRecordDecision={handleRecordDecision}
+      />
+      
+      <RecordDecisionSheet
+        athlete={recordDecisionAthlete}
+        open={!!recordDecisionAthlete}
+        onClose={() => setRecordDecisionAthlete(null)}
+        onDecisionRecorded={() => {
+          // Could refresh data here
+        }}
       />
     </div>
   )

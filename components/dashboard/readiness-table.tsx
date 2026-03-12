@@ -5,8 +5,8 @@ import {
   Check,
   Minus,
   X,
-  AlertTriangle,
   ArrowUpDown,
+  Circle,
 } from "lucide-react"
 import {
   Table,
@@ -25,9 +25,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { Athlete } from "@/lib/types"
+import type { Athlete, DataFreshness } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { generateBrief } from "@/lib/api"
 
 const statusConfig = {
   Available: { className: "bg-teal/15 text-teal border-teal/30" },
@@ -69,28 +68,91 @@ function SubjectiveScore({ score }: { score: number | null }) {
   return <span className={cn("text-xs font-semibold tabular-nums", color)}>{score}/10</span>
 }
 
-function ConfidenceDisplay({ value }: { value: number }) {
-  if (value > 80) return <span className="text-xs text-muted-foreground tabular-nums">{value}%</span>
-  if (value >= 50) return <span className="text-xs text-amber font-medium tabular-nums">{value}%</span>
+function DataFreshnessDisplay({ freshness }: { freshness: DataFreshness }) {
+  const { status, staleCount, domains } = freshness
+  
+  const getStatusDisplay = () => {
+    if (status === "all-fresh") {
+      return (
+        <span className="flex items-center gap-1.5 text-xs text-teal">
+          <Circle className="size-2 fill-teal text-teal" aria-hidden="true" />
+          All Fresh
+        </span>
+      )
+    }
+    if (status === "missing") {
+      return (
+        <span className="flex items-center gap-1.5 text-xs text-red">
+          <Circle className="size-2 fill-red text-red" aria-hidden="true" />
+          Missing Data
+        </span>
+      )
+    }
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-amber">
+        <Circle className="size-2 fill-amber text-amber" aria-hidden="true" />
+        {staleCount} Stale
+      </span>
+    )
+  }
+
+  const tooltipContent = (
+    <div className="flex flex-col gap-1 text-[10px]">
+      <div className="flex items-center justify-between gap-4">
+        <span>GPS Load:</span>
+        <span className={cn(domains.gps.isMissing ? "text-red" : domains.gps.isStale ? "text-amber" : "text-teal")}>
+          {domains.gps.lastUpdated}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <span>Rehab:</span>
+        <span className={cn(domains.rehab.isMissing ? "text-red" : domains.rehab.isStale ? "text-amber" : "text-teal")}>
+          {domains.rehab.lastUpdated}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <span>Medical:</span>
+        <span className={cn(domains.medical.isMissing ? "text-red" : domains.medical.isStale ? "text-amber" : "text-teal")}>
+          {domains.medical.lastUpdated}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <span>Subjective:</span>
+        <span className={cn(domains.subjective.isMissing ? "text-red" : domains.subjective.isStale ? "text-amber" : "text-teal")}>
+          {domains.subjective.lastUpdated}
+        </span>
+      </div>
+    </div>
+  )
+
   return (
-    <span className="flex items-center gap-1 text-xs text-red font-medium tabular-nums">
-      <AlertTriangle className="size-3" aria-hidden="true" />
-      {value}%
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded-sm">
+          {getStatusDisplay()}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="bg-popover text-popover-foreground border-border">
+        {tooltipContent}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
-type SortKey = "status" | "confidence" | "athlete" | "subjective" | "load"
+type SortKey = "status" | "freshness" | "athlete" | "subjective" | "load"
 type SortDir = "asc" | "desc"
 
 const statusOrder = { Pending: 0, Unavailable: 1, Modified: 2, Available: 3 }
+const freshnessOrder = { missing: 0, stale: 1, "all-fresh": 2 }
 
 export function ReadinessTable({
   athletes,
   onSelectAthlete,
+  onRecordDecision,
 }: {
   athletes: Athlete[]
   onSelectAthlete: (athlete: Athlete) => void
+  onRecordDecision?: (athlete: Athlete) => void
 }) {
   const [sortKey, setSortKey] = useState<SortKey>("status")
   const [sortDir, setSortDir] = useState<SortDir>("asc")
@@ -110,10 +172,11 @@ export function ReadinessTable({
       switch (sortKey) {
         case "status":
           cmp = statusOrder[a.status] - statusOrder[b.status]
-          if (cmp === 0) cmp = a.confidence - b.confidence
+          if (cmp === 0) cmp = freshnessOrder[a.dataFreshness.status] - freshnessOrder[b.dataFreshness.status]
           break
-        case "confidence":
-          cmp = a.confidence - b.confidence
+        case "freshness":
+          cmp = freshnessOrder[a.dataFreshness.status] - freshnessOrder[b.dataFreshness.status]
+          if (cmp === 0) cmp = a.dataFreshness.staleCount - b.dataFreshness.staleCount
           break
         case "athlete":
           cmp = a.name.localeCompare(b.name)
@@ -159,7 +222,7 @@ export function ReadinessTable({
               <TableHead><SortButton label="Load" field="load" /></TableHead>
               <TableHead><SortButton label="Subjective" field="subjective" /></TableHead>
               <TableHead>Rehab</TableHead>
-              <TableHead><SortButton label="Confidence" field="confidence" /></TableHead>
+              <TableHead><SortButton label="Data Freshness" field="freshness" /></TableHead>
               <TableHead>Owner</TableHead>
               <TableHead>Action</TableHead>
             </TableRow>
@@ -217,7 +280,7 @@ export function ReadinessTable({
                     <span className="text-[10px] text-muted-foreground">N/A</span>
                   )}
                 </TableCell>
-                <TableCell><ConfidenceDisplay value={athlete.confidence} /></TableCell>
+                <TableCell><DataFreshnessDisplay freshness={athlete.dataFreshness} /></TableCell>
                 <TableCell>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -235,19 +298,12 @@ export function ReadinessTable({
                     <Button
                       size="sm"
                       className="h-6 text-xs px-2.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                      onClick={async (e) => {
+                      onClick={(e) => {
                         e.stopPropagation()
-                        await generateBrief({
-                          athleteId: athlete.id,
-                          athleteName: athlete.name,
-                          position: athlete.positionAbbr,
-                          requestedBy: "Dr. Sarah Chen",
-                          timestamp: new Date().toISOString(),
-                        })
-                        onSelectAthlete(athlete)
+                        onRecordDecision?.(athlete)
                       }}
                     >
-                      Generate Brief
+                      Record Decision
                     </Button>
                   ) : (
                     <Button

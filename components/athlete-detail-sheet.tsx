@@ -12,11 +12,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { FileText, History } from "lucide-react"
+import { ClipboardEdit, History } from "lucide-react"
 import type { Athlete } from "@/lib/types"
 import { getAthleteDetail } from "@/lib/data"
 import { cn } from "@/lib/utils"
-import { generateBrief } from "@/lib/api"
 import { OverviewTab } from "@/components/athlete-detail/overview-tab"
 import { MedicalTab } from "@/components/athlete-detail/medical-tab"
 import { LoadTab } from "@/components/athlete-detail/load-tab"
@@ -35,10 +34,12 @@ export function AthleteDetailSheet({
   athlete,
   open,
   onClose,
+  onRecordDecision,
 }: {
   athlete: Athlete | null
   open: boolean
   onClose: () => void
+  onRecordDecision?: (athlete: Athlete) => void
 }) {
   const detail = useMemo(() => {
     if (!athlete) return null
@@ -76,19 +77,10 @@ export function AthleteDetailSheet({
             <Button 
               size="sm" 
               className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
-              onClick={async () => {
-                await generateBrief({
-                  athleteId: athlete.id,
-                  athleteName: athlete.name,
-                  position: athlete.positionAbbr,
-                  requestedBy: "Dr. Sarah Chen",
-                  timestamp: new Date().toISOString(),
-                })
-                window.location.href = "/briefs"
-              }}
+              onClick={() => onRecordDecision?.(athlete)}
             >
-              <FileText className="size-3" aria-hidden="true" />
-              Generate Decision Brief
+              <ClipboardEdit className="size-3" aria-hidden="true" />
+              Record Decision
             </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5 text-muted-foreground hover:text-foreground">
               <History className="size-3" aria-hidden="true" />
@@ -110,7 +102,7 @@ export function AthleteDetailSheet({
             </TabsList>
 
             <TabsContent value="overview" className="mt-4">
-              <OverviewTab detail={detail} owner={athlete.owner} />
+              <OverviewTab detail={detail} owner={athlete.owner} dataFreshness={athlete.dataFreshness} />
             </TabsContent>
 
             <TabsContent value="medical" className="mt-4">

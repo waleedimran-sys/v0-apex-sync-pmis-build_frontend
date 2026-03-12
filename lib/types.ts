@@ -6,6 +6,19 @@ export type DecisionOutcome = "Cleared — Full Training" | "Cleared — Match D
 export type ConfidenceLevel = "High" | "Medium" | "Low"
 export type RehabPhase = "Phase 1" | "Phase 2" | "Phase 3" | "Return to Play"
 
+export type DataFreshnessStatus = "all-fresh" | "stale" | "missing"
+
+export interface DataFreshness {
+  status: DataFreshnessStatus
+  staleCount: number
+  domains: {
+    gps: { lastUpdated: string; isStale: boolean; isMissing: boolean }
+    rehab: { lastUpdated: string; isStale: boolean; isMissing: boolean }
+    medical: { lastUpdated: string; isStale: boolean; isMissing: boolean }
+    subjective: { lastUpdated: string; isStale: boolean; isMissing: boolean }
+  }
+}
+
 export interface Athlete {
   id: string
   name: string
@@ -17,7 +30,7 @@ export interface Athlete {
   load: LoadStatus
   subjective: number | null
   rehabProgress: number | null
-  confidence: number
+  dataFreshness: DataFreshness
   owner: { name: string; avatar: string; role: string }
 }
 
