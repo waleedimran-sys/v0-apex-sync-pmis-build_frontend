@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react"
 import { AlertTriangle, Octagon, FileWarning, ChevronDown, ChevronUp, Check, X } from "lucide-react"
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
+
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -238,10 +238,11 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
           const sev = getSeverityBadge(alert.alertType)
           
           return (
-            <Alert
+            <div
               key={alert.id}
+              role="alert"
               className={cn(
-                "border transition-all",
+                "relative w-full rounded-lg border px-4 py-3 text-sm transition-all",
                 alert.alertType === "escalation"
                   ? "border-red/30 bg-red/5"
                   : alert.alertType === "data-gap"
@@ -250,7 +251,7 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
                 isConfirmed && "ring-2 ring-amber/50"
               )}
             >
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-3">
                 {getSeverityIcon(alert)}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -282,7 +283,7 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
                   )}
                 </div>
               </div>
-            </Alert>
+            </div>
           )
         })}
 
@@ -322,11 +323,12 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
         )}
 
         {showDismissed && dismissedAlerts.map((alert) => (
-          <Alert
+          <div
             key={alert.id}
-            className="border border-border bg-muted/20 opacity-60"
+            role="alert"
+            className="relative w-full rounded-lg border px-4 py-3 text-sm border-border bg-muted/20 opacity-60"
           >
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-3">
               <X className="size-4 text-muted-foreground shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -340,7 +342,7 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
                 </p>
               </div>
             </div>
-          </Alert>
+          </div>
         ))}
       </div>
     </section>
