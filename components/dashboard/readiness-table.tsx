@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
 import {
   Tooltip,
@@ -243,12 +243,15 @@ export function ReadinessTable({
                 aria-label={`${athlete.name}, ${athlete.status}`}
               >
                 <TableCell>
-                  <div className="flex items-center gap-2">
-                    <Avatar className="size-7">
-                      <AvatarFallback className="bg-muted text-[10px] text-foreground">
-                        {athlete.avatar}
-                      </AvatarFallback>
-                    </Avatar>
+<div className="flex items-center gap-2">
+                      <Avatar className="size-7">
+                        {athlete.avatarUrl && (
+                          <AvatarImage src={athlete.avatarUrl} alt={athlete.name} />
+                        )}
+                        <AvatarFallback className="bg-muted text-[10px] text-foreground">
+                          {athlete.avatar}
+                        </AvatarFallback>
+                      </Avatar>
                     <div className="flex flex-col">
                       <span className="text-xs font-medium text-foreground">{athlete.name}</span>
                       <Badge variant="secondary" className="w-fit h-4 px-1 text-[9px] text-muted-foreground bg-muted border-0">

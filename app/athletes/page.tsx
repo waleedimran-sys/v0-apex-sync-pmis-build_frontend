@@ -13,7 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
 import {
   Tooltip,
@@ -156,9 +156,12 @@ export default function AthletesPage() {
               >
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    <Avatar className="size-7">
-                      <AvatarFallback className="bg-muted text-[10px] text-foreground">{athlete.avatar}</AvatarFallback>
-                    </Avatar>
+<Avatar className="size-7">
+                          {athlete.avatarUrl && (
+                            <AvatarImage src={athlete.avatarUrl} alt={athlete.name} />
+                          )}
+                          <AvatarFallback className="bg-muted text-[10px] text-foreground">{athlete.avatar}</AvatarFallback>
+                        </Avatar>
                     <span className="text-xs font-medium text-foreground">{athlete.name}</span>
                   </div>
                 </TableCell>

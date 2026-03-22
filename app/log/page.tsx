@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import {
@@ -268,6 +268,9 @@ export default function DecisionLogPage() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Avatar className="size-6">
+                        {decision.avatarUrl && (
+                          <AvatarImage src={decision.avatarUrl} alt={decision.athleteName} />
+                        )}
                         <AvatarFallback className="bg-muted text-[9px] text-foreground">{decision.avatar}</AvatarFallback>
                       </Avatar>
                       <div className="flex flex-col">

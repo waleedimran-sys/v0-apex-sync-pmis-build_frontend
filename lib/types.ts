@@ -25,6 +25,7 @@ export interface Athlete {
   position: string
   positionAbbr: string
   avatar: string
+  avatarUrl?: string
   status: AthleteStatus
   medical: MedicalStatus
   load: LoadStatus
@@ -59,6 +60,7 @@ export interface DecisionEntry {
   athleteId: string
   athleteName: string
   avatar: string
+  avatarUrl?: string
   position: string
   decisionType: DecisionType
   outcome: DecisionOutcome

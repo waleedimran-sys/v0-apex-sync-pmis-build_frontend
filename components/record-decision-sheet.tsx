@@ -8,7 +8,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -243,7 +243,10 @@ export function RecordDecisionSheet({
           {/* Header */}
           <SheetHeader className="sticky top-0 z-10 bg-card border-b border-border px-5 py-4">
             <div className="flex items-center gap-3">
-              <Avatar className="size-10">
+<Avatar className="size-10">
+                {athlete.avatarUrl && (
+                  <AvatarImage src={athlete.avatarUrl} alt={athlete.name} />
+                )}
                 <AvatarFallback className="bg-muted text-sm text-foreground font-semibold">
                   {athlete.avatar}
                 </AvatarFallback>

@@ -9,7 +9,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ClipboardEdit, History } from "lucide-react"
@@ -56,6 +56,9 @@ export function AthleteDetailSheet({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <Avatar className="size-12">
+                {athlete.avatarUrl && (
+                  <AvatarImage src={athlete.avatarUrl} alt={athlete.name} />
+                )}
                 <AvatarFallback className="bg-muted text-sm text-foreground font-semibold">
                   {athlete.avatar}
                 </AvatarFallback>
