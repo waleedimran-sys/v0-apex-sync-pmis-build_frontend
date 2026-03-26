@@ -26,8 +26,9 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Check, Minus, X, AlertTriangle } from "lucide-react"
+import { Check, Minus, X } from "lucide-react"
 import { AthleteDetailSheet } from "@/components/athlete-detail-sheet"
+import { RecordDecisionSheet } from "@/components/record-decision-sheet"
 import { athletes } from "@/lib/data"
 import type { Athlete, AthleteStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -46,6 +47,12 @@ export default function AthletesPage() {
   const [statusFilter, setStatusFilter] = useState<Set<AthleteStatus>>(new Set())
   const [posFilter, setPosFilter] = useState<Set<string>>(new Set())
   const [selectedAthlete, setSelectedAthlete] = useState<Athlete | null>(null)
+  const [recordDecisionAthlete, setRecordDecisionAthlete] = useState<Athlete | null>(null)
+
+  const handleRecordDecision = (athlete: Athlete) => {
+    setSelectedAthlete(null) // Close detail sheet if open
+    setRecordDecisionAthlete(athlete)
+  }
 
   const filtered = useMemo(() => {
     return athletes.filter((a) => {
@@ -135,7 +142,7 @@ export default function AthletesPage() {
               <TableHead className="text-foreground">Load</TableHead>
               <TableHead className="text-foreground">Subjective</TableHead>
               <TableHead className="text-foreground">Rehab</TableHead>
-              <TableHead className="text-foreground">Confidence</TableHead>
+              <TableHead className="text-foreground">Data Freshness</TableHead>
               <TableHead className="text-foreground">Owner</TableHead>
             </TableRow>
           </TableHeader>
@@ -215,15 +222,47 @@ export default function AthletesPage() {
                   )}
                 </TableCell>
                 <TableCell>
-                  {athlete.confidence > 80 ? (
-                    <span className="text-xs text-muted-foreground tabular-nums">{athlete.confidence}%</span>
-                  ) : athlete.confidence >= 50 ? (
-                    <span className="text-xs text-amber font-medium tabular-nums">{athlete.confidence}%</span>
-                  ) : (
-                    <span className="flex items-center gap-1 text-xs text-red font-medium tabular-nums">
-                      <AlertTriangle className="size-3" aria-hidden="true" />{athlete.confidence}%
-                    </span>
-                  )}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className={cn("text-xs font-medium", {
+                        "text-teal": athlete.dataFreshness.status === "all-fresh",
+                        "text-amber": athlete.dataFreshness.status === "stale",
+                        "text-red": athlete.dataFreshness.status === "missing",
+                      })}>
+                        {athlete.dataFreshness.status === "all-fresh" ? "All Fresh" :
+                         athlete.dataFreshness.status === "stale" ? `${athlete.dataFreshness.staleCount} Stale` :
+                         "Missing"}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs">
+                      <div className="space-y-1">
+                        <div className="flex justify-between gap-3">
+                          <span>GPS:</span>
+                          <span className={athlete.dataFreshness.domains.gps.isStale ? "text-amber" : athlete.dataFreshness.domains.gps.isMissing ? "text-red" : ""}>
+                            {athlete.dataFreshness.domains.gps.lastUpdated}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span>Subjective:</span>
+                          <span className={athlete.dataFreshness.domains.subjective.isStale ? "text-amber" : athlete.dataFreshness.domains.subjective.isMissing ? "text-red" : ""}>
+                            {athlete.dataFreshness.domains.subjective.lastUpdated}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span>Medical:</span>
+                          <span className={athlete.dataFreshness.domains.medical.isStale ? "text-amber" : athlete.dataFreshness.domains.medical.isMissing ? "text-red" : ""}>
+                            {athlete.dataFreshness.domains.medical.lastUpdated}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span>Rehab:</span>
+                          <span className={athlete.dataFreshness.domains.rehab.isStale ? "text-amber" : athlete.dataFreshness.domains.rehab.isMissing ? "text-red" : ""}>
+                            {athlete.dataFreshness.domains.rehab.lastUpdated}
+                          </span>
+                        </div>
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
                 </TableCell>
                 <TableCell>
                   <Tooltip>
@@ -252,6 +291,16 @@ export default function AthletesPage() {
         athlete={selectedAthlete}
         open={!!selectedAthlete}
         onClose={() => setSelectedAthlete(null)}
+        onRecordDecision={handleRecordDecision}
+      />
+      
+      <RecordDecisionSheet
+        athlete={recordDecisionAthlete}
+        open={!!recordDecisionAthlete}
+        onClose={() => setRecordDecisionAthlete(null)}
+        onDecisionRecorded={() => {
+          // Could refresh data here
+        }}
       />
     </div>
   )
