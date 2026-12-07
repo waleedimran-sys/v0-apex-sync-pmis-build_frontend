@@ -22,6 +22,7 @@ import { LoadTab } from "@/components/athlete-detail/load-tab"
 import { SubjectiveTab } from "@/components/athlete-detail/subjective-tab"
 import { RehabTab, NoRehabData } from "@/components/athlete-detail/rehab-tab"
 import { DecisionHistoryTab } from "@/components/athlete-detail/decision-history-tab"
+import { DecisionBriefPanel } from "@/components/athlete-detail/decision-brief-panel"
 
 const statusConfig = {
   Available: { className: "bg-teal/15 text-teal border-teal/30" },
@@ -43,7 +44,7 @@ export function AthleteDetailSheet({
 }) {
   const detail = useMemo(() => {
     if (!athlete) return null
-    return getAthleteDetail(athlete.id)
+    return getAthleteDetail(athlete)
   }, [athlete])
 
   if (!athlete || !detail) return null
@@ -95,8 +96,9 @@ export function AthleteDetailSheet({
         {/* Tabs */}
         <div className="px-5 pt-4 pb-6">
           <Tabs defaultValue="overview">
-            <TabsList className="w-full bg-muted h-8">
+            <TabsList className="w-full bg-muted h-auto flex-wrap gap-1">
               <TabsTrigger value="overview" className="text-[11px] px-2">Overview</TabsTrigger>
+              <TabsTrigger value="brief" className="text-[11px] px-2">LLM Brief</TabsTrigger>
               <TabsTrigger value="medical" className="text-[11px] px-2">Medical</TabsTrigger>
               <TabsTrigger value="load" className="text-[11px] px-2">Load</TabsTrigger>
               <TabsTrigger value="subjective" className="text-[11px] px-2">Subjective</TabsTrigger>
@@ -106,6 +108,10 @@ export function AthleteDetailSheet({
 
             <TabsContent value="overview" className="mt-4">
               <OverviewTab detail={detail} owner={athlete.owner} dataFreshness={athlete.dataFreshness} />
+            </TabsContent>
+
+            <TabsContent value="brief" className="mt-4">
+              <DecisionBriefPanel athleteId={athlete.id} />
             </TabsContent>
 
             <TabsContent value="medical" className="mt-4">

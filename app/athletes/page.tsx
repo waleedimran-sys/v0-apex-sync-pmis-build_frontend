@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
 import { Search, Filter } from "lucide-react"
 import {
   Table,
@@ -29,7 +29,7 @@ import {
 import { Check, Minus, X } from "lucide-react"
 import { AthleteDetailSheet } from "@/components/athlete-detail-sheet"
 import { RecordDecisionSheet } from "@/components/record-decision-sheet"
-import { athletes } from "@/lib/data"
+import { listAthletes } from "@/lib/api"
 import type { Athlete, AthleteStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -43,14 +43,34 @@ const statusConfig = {
 const positions = ["FW", "MF", "DF", "GK"]
 
 export default function AthletesPage() {
+  const [athletes, setAthletes] = useState<Athlete[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<Set<AthleteStatus>>(new Set())
   const [posFilter, setPosFilter] = useState<Set<string>>(new Set())
   const [selectedAthlete, setSelectedAthlete] = useState<Athlete | null>(null)
   const [recordDecisionAthlete, setRecordDecisionAthlete] = useState<Athlete | null>(null)
 
+  async function loadAthletes(showSpinner = true) {
+    if (showSpinner) setLoading(true)
+    setError(null)
+    const result = await listAthletes()
+    if (!result.success || !result.data) {
+      setError(result.error || "Unable to load athletes")
+      setLoading(false)
+      return
+    }
+    setAthletes(result.data)
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    void loadAthletes()
+  }, [])
+
   const handleRecordDecision = (athlete: Athlete) => {
-    setSelectedAthlete(null) // Close detail sheet if open
+    setSelectedAthlete(null)
     setRecordDecisionAthlete(athlete)
   }
 
@@ -61,7 +81,7 @@ export default function AthletesPage() {
       if (posFilter.size > 0 && !posFilter.has(a.positionAbbr)) return false
       return true
     })
-  }, [search, statusFilter, posFilter])
+  }, [athletes, search, statusFilter, posFilter])
 
   const toggleStatus = (s: AthleteStatus) => {
     const next = new Set(statusFilter)
@@ -75,10 +95,23 @@ export default function AthletesPage() {
     setPosFilter(next)
   }
 
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">Loading WHOOP athletes…</p>
+  }
+
+  if (error) {
+    return <p className="text-sm text-red">{error}</p>
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-foreground">Athletes</h1>
+        <div>
+          <h1 className="text-lg font-semibold text-foreground">Athletes</h1>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {athletes.length} athletes · WHOOP dummy metrics
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -299,7 +332,7 @@ export default function AthletesPage() {
         open={!!recordDecisionAthlete}
         onClose={() => setRecordDecisionAthlete(null)}
         onDecisionRecorded={() => {
-          // Could refresh data here
+          void loadAthletes(false)
         }}
       />
     </div>

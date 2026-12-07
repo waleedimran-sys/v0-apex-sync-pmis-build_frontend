@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
 import {
   Sheet,
   SheetContent,
@@ -29,8 +29,7 @@ import {
 import { AlertTriangle, Circle, Clock } from "lucide-react"
 import type { Athlete, AlertItem, DataFreshness } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { captureDecision } from "@/lib/api"
-import { alerts as allAlerts } from "@/lib/data"
+import { captureDecision, listAlerts } from "@/lib/api"
 
 const statusConfig = {
   Available: { className: "bg-teal/15 text-teal border-teal/30" },
@@ -149,11 +148,13 @@ export function RecordDecisionSheet({
   open,
   onClose,
   onDecisionRecorded,
+  alerts: alertsProp,
 }: {
   athlete: Athlete | null
   open: boolean
   onClose: () => void
   onDecisionRecorded?: () => void
+  alerts?: AlertItem[]
 }) {
   const [decision, setDecision] = useState<DecisionValue | "">("")
   const [keyFactors, setKeyFactors] = useState<string[]>([])
@@ -161,12 +162,34 @@ export function RecordDecisionSheet({
   const [dissentingViews, setDissentingViews] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [fetchedAlerts, setFetchedAlerts] = useState<AlertItem[]>([])
 
-  // Get active alerts for this athlete
+  useEffect(() => {
+    if (!open || !athlete) return
+    if (alertsProp) {
+      setFetchedAlerts(alertsProp)
+      return
+    }
+    let cancelled = false
+    void listAlerts("all").then((result) => {
+      if (cancelled || !result.success || !result.data) return
+      setFetchedAlerts(result.data)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, athlete, alertsProp])
+
   const athleteAlerts = useMemo(() => {
     if (!athlete) return []
-    return allAlerts.filter(a => a.athleteId === athlete.id && a.alertStatus === "active")
-  }, [athlete])
+    const source = alertsProp ?? fetchedAlerts
+    return source.filter(
+      (a) =>
+        a.athleteId === athlete.id &&
+        (a.alertStatus === "active" || a.alertStatus === "confirmed"),
+    )
+  }, [athlete, alertsProp, fetchedAlerts])
 
   const isFormValid = useMemo(() => {
     return (
@@ -195,33 +218,34 @@ export function RecordDecisionSheet({
 
     setSubmitting(true)
     setShowConfirmation(false)
+    setSubmitError(null)
 
-    try {
-      await captureDecision({
-        athleteId: athlete.id,
-        athleteName: athlete.name,
-        decision: decision as DecisionValue,
-        keyFactors,
-        tradeOffs,
-        dissentingViews,
-        decidedBy: "Dr. Sarah Chen",
-        timestamp: new Date().toISOString(),
-        activeAlertIds: athleteAlerts.map(a => a.id),
-      })
+    const result = await captureDecision({
+      athleteId: athlete.id,
+      athleteName: athlete.name,
+      decision: decision as DecisionValue,
+      keyFactors,
+      tradeOffs,
+      dissentingViews,
+      decidedBy: "current-user",
+      timestamp: new Date().toISOString(),
+      activeAlertIds: athleteAlerts.map(a => a.id),
+    })
 
-      // Reset form
-      setDecision("")
-      setKeyFactors([])
-      setTradeOffs("")
-      setDissentingViews("")
+    setSubmitting(false)
 
-      onDecisionRecorded?.()
-      onClose()
-    } catch (error) {
-      console.error("Failed to submit decision:", error)
-    } finally {
-      setSubmitting(false)
+    if (!result.success) {
+      setSubmitError(result.error || "Failed to record decision")
+      return
     }
+
+    setDecision("")
+    setKeyFactors([])
+    setTradeOffs("")
+    setDissentingViews("")
+
+    onDecisionRecorded?.()
+    onClose()
   }
 
   const handleClose = () => {
@@ -362,6 +386,10 @@ export function RecordDecisionSheet({
                 className="min-h-[60px] bg-background border-border text-foreground placeholder:text-muted-foreground"
               />
             </div>
+
+            {submitError && (
+              <p className="text-[11px] text-red">{submitError}</p>
+            )}
 
             {/* Submit Button */}
             <Button

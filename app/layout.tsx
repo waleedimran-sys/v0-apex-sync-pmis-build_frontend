@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
-import { AppSidebar } from "@/components/app-sidebar"
-import { TopBar } from "@/components/top-bar"
+import { AuthProvider } from "@/lib/auth"
+import { AppShell } from "@/components/app-shell"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
@@ -27,11 +27,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`${inter.variable} font-sans antialiased`}>
-        <AppSidebar />
-        <div className="pl-14 min-h-screen flex flex-col">
-          <TopBar />
-          <main className="flex-1 p-6">{children}</main>
-        </div>
+        <AuthProvider>
+          <AppShell>{children}</AppShell>
+        </AuthProvider>
         <Analytics />
       </body>
     </html>

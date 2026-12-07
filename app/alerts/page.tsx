@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
 import { AlertTriangle, Octagon, Bell, CheckCircle2, FileWarning, ExternalLink, X, ChevronDown, Check } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { alerts as allAlerts } from "@/lib/data"
 import type { AlertItem, AlertStatus, AlertType } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { confirmDismissAlert } from "@/lib/api"
+import { confirmDismissAlert, listAlerts } from "@/lib/api"
 import Link from "next/link"
 
 const dismissReasons = [
@@ -48,6 +47,7 @@ function getSeverityLabel(type: AlertType) {
 function getStatusLabel(status: AlertStatus) {
   switch (status) {
     case "active": return { label: "Active", cls: "border-amber/40 text-amber bg-amber/10" }
+    case "confirmed": return { label: "Confirmed", cls: "border-amber/40 text-amber bg-amber/10" }
     case "dismissed": return { label: "Dismissed", cls: "border-border text-muted-foreground bg-muted/30" }
     case "resolved": return { label: "Resolved", cls: "border-teal/40 text-teal bg-teal/10" }
   }
@@ -184,74 +184,118 @@ function DismissPopover({
 }
 
 export default function AlertsPage() {
-  const [alertStates, setAlertStates] = useState<Map<string, AlertStatus>>(() => {
-    const map = new Map<string, AlertStatus>()
-    allAlerts.forEach((a) => map.set(a.id, a.alertStatus))
-    return map
-  })
-  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set())
-  const [selectedId, setSelectedId] = useState<string | null>(allAlerts.find(a => a.alertStatus === "active")?.id ?? null)
+  const [alerts, setAlerts] = useState<AlertItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string>("active")
   const [typeFilter, setTypeFilter] = useState<string>("all")
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const getStatus = (id: string): AlertStatus => alertStates.get(id) ?? "active"
+  async function loadAlerts() {
+    setLoading(true)
+    setError(null)
+    const result = await listAlerts("all")
+    if (!result.success || !result.data) {
+      setError(result.error || "Unable to load alerts")
+      setLoading(false)
+      return
+    }
+    setAlerts(result.data)
+    setSelectedId((prev) => {
+      if (prev && result.data!.some((a) => a.id === prev)) return prev
+      return (
+        result.data!.find((a) => a.alertStatus === "active" || a.alertStatus === "confirmed")?.id ??
+        result.data![0]?.id ??
+        null
+      )
+    })
+    setLoading(false)
+  }
 
-  // Sort by severity for active alerts
+  useEffect(() => {
+    void loadAlerts()
+  }, [])
+
+  const getStatus = (alert: AlertItem): AlertStatus => alert.alertStatus
+
   const sortedAlerts = useMemo(() => {
     const severityOrder = { escalation: 0, conflict: 1, "data-gap": 2 }
-    return [...allAlerts].sort((a, b) => {
-      const statusA = getStatus(a.id)
-      const statusB = getStatus(b.id)
-      // Active alerts first
-      if (statusA === "active" && statusB !== "active") return -1
-      if (statusA !== "active" && statusB === "active") return 1
-      // Then by severity
+    return [...alerts].sort((a, b) => {
+      const statusA = getStatus(a)
+      const statusB = getStatus(b)
+      const aActive = statusA === "active" || statusA === "confirmed"
+      const bActive = statusB === "active" || statusB === "confirmed"
+      if (aActive && !bActive) return -1
+      if (!aActive && bActive) return 1
       return severityOrder[a.alertType] - severityOrder[b.alertType]
     })
-  }, [alertStates])
+  }, [alerts])
 
   const filtered = useMemo(() => {
     return sortedAlerts.filter((a) => {
-      const s = getStatus(a.id)
-      if (statusFilter !== "all" && s !== statusFilter) return false
+      const s = getStatus(a)
+      if (statusFilter === "active") {
+        if (s !== "active" && s !== "confirmed") return false
+      } else if (statusFilter !== "all" && s !== statusFilter) {
+        return false
+      }
       if (typeFilter !== "all" && a.alertType !== typeFilter) return false
       return true
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, typeFilter, alertStates, sortedAlerts])
+  }, [statusFilter, typeFilter, sortedAlerts])
 
-  const selectedAlert = allAlerts.find((a) => a.id === selectedId) ?? null
+  const selectedAlert = alerts.find((a) => a.id === selectedId) ?? null
 
   const handleConfirm = async (alert: AlertItem, note: string) => {
-    await confirmDismissAlert({
+    setActionError(null)
+    const result = await confirmDismissAlert({
       alertId: alert.id,
       athleteId: alert.athleteId,
       action: "confirm",
       reasonCode: "CONFLICT_REAL",
       note,
-      performedBy: "Dr. Sarah Chen",
+      performedBy: "current-user",
       timestamp: new Date().toISOString(),
     })
-    setConfirmedIds(prev => new Set(prev).add(alert.id))
+    if (!result.success) {
+      setActionError(result.error || "Failed to confirm alert")
+      return
+    }
+    await loadAlerts()
   }
 
   const handleDismiss = async (alert: AlertItem, reasonCode: string, note?: string) => {
-    await confirmDismissAlert({
+    setActionError(null)
+    const result = await confirmDismissAlert({
       alertId: alert.id,
       athleteId: alert.athleteId,
       action: "dismiss",
       reasonCode,
       note,
-      performedBy: "Dr. Sarah Chen",
+      performedBy: "current-user",
       timestamp: new Date().toISOString(),
     })
-    setAlertStates((prev) => { const m = new Map(prev); m.set(alert.id, "dismissed"); return m })
+    if (!result.success) {
+      setActionError(result.error || "Failed to dismiss alert")
+      return
+    }
+    await loadAlerts()
   }
 
-  const activeCount = allAlerts.filter((a) => getStatus(a.id) === "active").length
-  const escalationCount = allAlerts.filter((a) => getStatus(a.id) === "active" && a.alertType === "escalation").length
-  const conflictCount = allAlerts.filter((a) => getStatus(a.id) === "active" && a.alertType === "conflict").length
-  const dataGapCount = allAlerts.filter((a) => getStatus(a.id) === "active" && a.alertType === "data-gap").length
+  const activeAlerts = alerts.filter((a) => a.alertStatus === "active" || a.alertStatus === "confirmed")
+  const activeCount = activeAlerts.length
+  const escalationCount = activeAlerts.filter((a) => a.alertType === "escalation").length
+  const conflictCount = activeAlerts.filter((a) => a.alertType === "conflict").length
+  const dataGapCount = activeAlerts.filter((a) => a.alertType === "data-gap").length
+
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">Loading alerts…</p>
+  }
+
+  if (error) {
+    return <p className="text-sm text-red">{error}</p>
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -318,11 +362,14 @@ export default function AlertsPage() {
                 <span className="text-sm text-muted-foreground">No alerts match the current filters</span>
               </Card>
             )}
+            {actionError && (
+              <p className="text-[11px] text-red">{actionError}</p>
+            )}
             {filtered.map((alert) => {
-              const currentStatus = getStatus(alert.id)
+              const currentStatus = getStatus(alert)
               const isSelected = selectedId === alert.id
-              const isActive = currentStatus === "active"
-              const isConfirmed = confirmedIds.has(alert.id)
+              const isActive = currentStatus === "active" || currentStatus === "confirmed"
+              const isConfirmed = currentStatus === "confirmed"
               const sev = getSeverityLabel(alert.alertType)
               const stat = getStatusLabel(currentStatus)
 
@@ -354,7 +401,7 @@ export default function AlertsPage() {
                           <Badge variant="outline" className={cn("text-[9px] h-4", stat.cls)}>{stat.label}</Badge>
                         )}
                       </div>
-                      <span className="text-[10px] text-muted-foreground/70 font-mono">RULE_{alert.id.toUpperCase()}</span>
+                      <span className="text-[10px] text-muted-foreground/70 font-mono">ALERT_{alert.id.slice(-8).toUpperCase()}</span>
                       <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
                         {alert.description}
                       </p>
@@ -391,8 +438,8 @@ export default function AlertsPage() {
           {selectedAlert ? (
             <AlertDetailPanel 
               alert={selectedAlert} 
-              status={getStatus(selectedAlert.id)} 
-              isConfirmed={confirmedIds.has(selectedAlert.id)}
+              status={getStatus(selectedAlert)} 
+              isConfirmed={getStatus(selectedAlert) === "confirmed"}
               onConfirm={(note) => handleConfirm(selectedAlert, note)}
               onDismiss={(reason, note) => handleDismiss(selectedAlert, reason, note)}
             />
@@ -441,7 +488,7 @@ function AlertDetailPanel({
             <span className="text-[10px] text-muted-foreground">{alert.timestamp}</span>
           </div>
         </div>
-        {status === "active" && (
+        {(status === "active" || status === "confirmed") && (
           <div className="flex items-center gap-2">
             <ConfirmPopover onConfirm={onConfirm} />
             <DismissPopover onDismiss={onDismiss} />

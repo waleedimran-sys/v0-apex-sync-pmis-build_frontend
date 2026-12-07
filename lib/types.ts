@@ -2,7 +2,7 @@ export type AthleteStatus = "Available" | "Modified" | "Unavailable" | "Pending"
 export type MedicalStatus = "cleared" | "caution" | "restricted" | "no-data"
 export type LoadStatus = "Optimal" | "Elevated" | "Critical" | "No Data"
 export type AlertSeverity = "conflict" | "escalation"
-export type DecisionOutcome = "Cleared — Full Training" | "Cleared — Match Day" | "Restricted — Modified Load" | "Restricted — Non-Contact" | "Unavailable — Rehab Only" | "Unavailable — Medical Hold"
+export type DecisionOutcome = "Cleared — Full Training" | "Cleared — Match Day" | "Restricted — Modified Load" | "Restricted — Non-Contact" | "Unavailable — Rehab Only" | "Unavailable — Medical Hold" | "Escalated"
 export type ConfidenceLevel = "High" | "Medium" | "Low"
 export type RehabPhase = "Phase 1" | "Phase 2" | "Phase 3" | "Return to Play"
 
@@ -19,6 +19,27 @@ export interface DataFreshness {
   }
 }
 
+export interface WhoopMetrics {
+  userId: number | null
+  cycleId: number | null
+  scoreState: string | null
+  recoveryScore: number | null
+  restingHeartRate: number | null
+  hrvRmssdMilli: number | null
+  spo2Percentage: number | null
+  skinTempCelsius: number | null
+  strain: number | null
+  kilojoule: number | null
+  averageHeartRate: number | null
+  maxHeartRate: number | null
+  stepCount: number | null
+  sleepPerformancePercentage: number | null
+  sleepConsistencyPercentage: number | null
+  sleepEfficiencyPercentage: number | null
+  respiratoryRate: number | null
+  syncedAt: string | null
+}
+
 export interface Athlete {
   id: string
   name: string
@@ -33,9 +54,11 @@ export interface Athlete {
   rehabProgress: number | null
   dataFreshness: DataFreshness
   owner: { name: string; avatar: string; role: string }
+  dataSource?: string
+  whoop?: WhoopMetrics
 }
 
-export type AlertStatus = "active" | "dismissed" | "resolved"
+export type AlertStatus = "active" | "confirmed" | "dismissed" | "resolved"
 export type AlertType = "conflict" | "escalation" | "data-gap"
 
 export interface AlertItem {
@@ -145,6 +168,8 @@ export interface DecisionBrief {
   escalation: { path: string; deadline: string; window: string }
   keyFactorOptions: string[]
   rationale: BriefRationale | null
+  disclaimer?: string
+  provider?: string
 }
 
 // --- Athlete Detail Types ---

@@ -409,10 +409,9 @@ export const decisionBriefs: DecisionBrief[] = [
 
 // --- Athlete Detail Data ---
 
-function generateAthleteDetail(athleteId: string): AthleteDetail {
-  const athlete = athletes.find(a => a.id === athleteId)
-  if (!athlete) throw new Error(`Athlete ${athleteId} not found`)
-
+function generateAthleteDetail(athlete: Athlete): AthleteDetail {
+  const athleteId = athlete.id
+  const whoop = athlete.whoop
   const isRehab = athlete.rehabProgress !== null
   const isPending = athlete.status === "Pending"
   const isUnavailable = athlete.status === "Unavailable"
@@ -421,9 +420,14 @@ function generateAthleteDetail(athleteId: string): AthleteDetail {
   const loadConfidence: "High" | "Medium" | "Low" = athlete.load === "Optimal" ? "High" : athlete.load === "Elevated" ? "Medium" : athlete.load === "No Data" ? "Low" : "Low"
   const subConfidence: "High" | "Medium" | "Low" = athlete.subjective !== null ? (athlete.subjective >= 7 ? "High" : "Medium") : "Low"
 
-  const medFreshness = athlete.medical === "no-data" ? "No data" : athlete.medical === "cleared" ? "Updated 2h ago" : "Updated 1d ago"
-  const loadFreshness = athlete.load === "No Data" ? "No data" : "Updated 45m ago"
-  const subFreshness = athlete.subjective !== null ? "Updated 3h ago" : "No data"
+  const syncedLabel = athlete.dataFreshness?.domains?.subjective?.lastUpdated ?? "Updated recently"
+  const medFreshness = athlete.medical === "no-data" ? "No data" : syncedLabel
+  const loadFreshness = athlete.load === "No Data" ? "No data" : syncedLabel
+  const subFreshness = athlete.subjective !== null ? syncedLabel : "No data"
+
+  const strain = whoop?.strain ?? null
+  const recovery = whoop?.recoveryScore ?? null
+  const sleepPerf = whoop?.sleepPerformancePercentage ?? null
 
   const conflicts: AthleteDetail["conflicts"] = []
   const uncertaintyFlags: AthleteDetail["uncertaintyFlags"] = []
@@ -431,9 +435,17 @@ function generateAthleteDetail(athleteId: string): AthleteDetail {
   if (isPending && athlete.medical === "caution") {
     conflicts.push({
       id: `conflict-${athleteId}-1`,
-      description: "Subjective wellness trending up but objective load tolerance declining",
-      sourceA: { label: "Subjective Score", value: `${athlete.subjective}/10 (trending up)`, source: "Athlete Self-Report" },
-      sourceB: { label: "Acute:Chronic Ratio", value: "1.4 (trending up)", source: "Catapult GPS" },
+      description: "WHOOP recovery looks moderate while strain is elevated — readiness signals conflict",
+      sourceA: {
+        label: "WHOOP Recovery",
+        value: recovery != null ? `${recovery}%` : `${athlete.subjective}/10`,
+        source: "WHOOP Recovery",
+      },
+      sourceB: {
+        label: "WHOOP Strain",
+        value: strain != null ? `${strain}` : athlete.load,
+        source: "WHOOP Cycle",
+      },
     })
   }
   if (isUnavailable) {
@@ -459,27 +471,45 @@ function generateAthleteDetail(athleteId: string): AthleteDetail {
   ]
 
   const baseSessions: AthleteDetail["loadData"]["sessions"] = [
-    { date: "2026-02-23", type: "Full Training", duration: "90 min", rpe: 7, load: 680, source: "Catapult GPS" },
-    { date: "2026-02-22", type: "Match Day", duration: "95 min", rpe: 8, load: 820, source: "Catapult GPS" },
-    { date: "2026-02-21", type: "Recovery", duration: "45 min", rpe: 3, load: 220, source: "Catapult GPS" },
-    { date: "2026-02-20", type: "Tactical", duration: "75 min", rpe: 6, load: 540, source: "Catapult GPS" },
-    { date: "2026-02-19", type: "Full Training", duration: "90 min", rpe: 7, load: 700, source: "Catapult GPS" },
-    { date: "2026-02-18", type: "Full Training", duration: "85 min", rpe: 7, load: 650, source: "Catapult GPS" },
-    { date: "2026-02-17", type: "Match Day", duration: "90 min", rpe: 9, load: 880, source: "Catapult GPS" },
+    {
+      date: new Date().toISOString().slice(0, 10),
+      type: "WHOOP Cycle",
+      duration: "24h cycle",
+      rpe: athlete.subjective ?? 5,
+      load: Math.round((strain ?? 8) * 80),
+      source: "WHOOP",
+    },
+    {
+      date: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+      type: "WHOOP Cycle",
+      duration: "24h cycle",
+      rpe: Math.max(1, (athlete.subjective ?? 5) - 1),
+      load: Math.round(((strain ?? 8) * 0.9) * 80),
+      source: "WHOOP",
+    },
   ]
 
-  const baseDailyLoad: AthleteDetail["loadData"]["dailyLoad"] = Array.from({ length: 28 }, (_, i) => {
-    const d = new Date(2026, 1, 23 - i)
-    const acute = 600 + Math.floor(Math.random() * 300)
-    const chronic = 650 + Math.floor(Math.random() * 100)
-    return { date: d.toISOString().slice(0, 10), acute, chronic, ratio: +(acute / chronic).toFixed(2) }
+  const baseDailyLoad: AthleteDetail["loadData"]["dailyLoad"] = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.now() - i * 86400000)
+    const acute = Math.round(((strain ?? 8) * 70) + Math.floor(Math.random() * 80))
+    const chronic = Math.round(((strain ?? 8) * 65) + 40)
+    return { date: d.toISOString().slice(0, 10), acute, chronic, ratio: +(acute / Math.max(chronic, 1)).toFixed(2) }
   }).reverse()
 
   const baseSubjective: AthleteDetail["subjectiveData"]["daily"] = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(2026, 1, 23 - i)
+    const d = new Date(Date.now() - i * 86400000)
     const base = athlete.subjective ?? 5
-    const jitter = () => Math.max(1, Math.min(10, base + Math.floor(Math.random() * 3) - 1))
-    return { date: d.toISOString().slice(0, 10), sleep: jitter(), fatigue: jitter(), mood: jitter(), stress: 11 - jitter(), soreness: 11 - jitter(), overall: jitter() }
+    const sleepBase = sleepPerf != null ? Math.round(sleepPerf / 10) : base
+    const jitter = (v: number) => Math.max(1, Math.min(10, v + Math.floor(Math.random() * 3) - 1))
+    return {
+      date: d.toISOString().slice(0, 10),
+      sleep: jitter(sleepBase),
+      fatigue: jitter(11 - base),
+      mood: jitter(base),
+      stress: jitter(11 - base),
+      soreness: jitter(11 - base),
+      overall: jitter(base),
+    }
   }).reverse()
 
   const rehabData: AthleteDetail["rehabData"] = isRehab ? {
@@ -512,19 +542,28 @@ function generateAthleteDetail(athleteId: string): AthleteDetail {
       freshness: medFreshness,
     },
     loadSummary: {
-      acuteChronicRatio: athlete.load === "Optimal" ? 1.05 : athlete.load === "Elevated" ? 1.38 : athlete.load === "No Data" ? 0 : 1.72,
+      acuteChronicRatio:
+        strain != null
+          ? +(strain / 10).toFixed(2)
+          : athlete.load === "Optimal"
+            ? 1.05
+            : athlete.load === "Elevated"
+              ? 1.38
+              : athlete.load === "No Data"
+                ? 0
+                : 1.72,
       trend: athlete.load === "Optimal" ? "stable" : athlete.load === "Elevated" ? "up" : "stable",
-      source: "Catapult GPS",
+      source: whoop ? "WHOOP Strain / Cycle" : "Catapult GPS",
       confidence: loadConfidence,
       freshness: loadFreshness,
     },
     subjectiveSummary: {
       rpe: athlete.subjective ?? 0,
-      wellnessScore: athlete.subjective !== null ? Math.round(athlete.subjective * 10.5) : 0,
-      sleep: athlete.subjective !== null ? Math.max(3, athlete.subjective - 1) : 0,
+      wellnessScore: recovery ?? (athlete.subjective !== null ? Math.round(athlete.subjective * 10.5) : 0),
+      sleep: sleepPerf != null ? Math.round(sleepPerf / 10) : athlete.subjective !== null ? Math.max(3, athlete.subjective - 1) : 0,
       fatigue: athlete.subjective !== null ? Math.max(2, 10 - athlete.subjective) : 0,
       mood: athlete.subjective ?? 0,
-      source: "Athlete Self-Report",
+      source: whoop ? "WHOOP Recovery / Sleep" : "Athlete Self-Report",
       confidence: subConfidence,
       freshness: subFreshness,
     },
@@ -545,16 +584,68 @@ function generateAthleteDetail(athleteId: string): AthleteDetail {
       escalatesToRole: "Head of Medical",
       deadlineTime: isPending || isUnavailable ? "6:00 PM" : "N/A",
     },
-    medicalNotes: baseMedNotes,
+    medicalNotes: whoop
+      ? [
+          {
+            id: `mn-${athleteId}-whoop`,
+            date: new Date().toISOString().slice(0, 10),
+            author: "WHOOP Sync",
+            text: `Latest WHOOP recovery ${recovery ?? "—"}%, strain ${strain ?? "—"}, sleep performance ${sleepPerf ?? "—"}%, RHR ${whoop.restingHeartRate ?? "—"} bpm, HRV ${whoop.hrvRmssdMilli ?? "—"} ms.`,
+            tags: ["whoop", "recovery", "strain"],
+            source: athlete.dataSource === "WHOOP_LIVE" ? "WHOOP Live" : "WHOOP Dummy",
+          },
+          ...baseMedNotes.slice(0, 2),
+        ]
+      : baseMedNotes,
     loadData: { sessions: baseSessions, dailyLoad: baseDailyLoad },
-    subjectiveData: { daily: baseSubjective, latestComment: athlete.subjective !== null && athlete.subjective <= 5 ? "Feeling a bit off today. Legs are heavy and sleep was poor last night. Some tightness in my left calf during warm-up." : athlete.subjective !== null ? "Feeling good overall. Sleep was solid. Ready for full training." : "" },
+    subjectiveData: {
+      daily: baseSubjective,
+      latestComment:
+        whoop
+          ? `WHOOP: recovery ${recovery ?? "—"}% · sleep ${sleepPerf ?? "—"}% · consistency ${whoop.sleepConsistencyPercentage ?? "—"}%.`
+          : athlete.subjective !== null && athlete.subjective <= 5
+            ? "Feeling a bit off today. Legs are heavy and sleep was poor last night."
+            : athlete.subjective !== null
+              ? "Feeling good overall. Sleep was solid. Ready for full training."
+              : "",
+    },
     rehabData,
     decisionHistory: athleteDecisions,
   }
 }
 
-export function getAthleteDetail(athleteId: string): AthleteDetail {
-  return generateAthleteDetail(athleteId)
+export function getAthleteDetail(athleteOrId: Athlete | string): AthleteDetail {
+  if (typeof athleteOrId === "string") {
+    const athlete = athletes.find((a) => a.id === athleteOrId)
+    if (!athlete) {
+      // Fallback shell for API athletes if only an id is passed
+      return generateAthleteDetail({
+        id: athleteOrId,
+        name: "Athlete",
+        position: "Unknown",
+        positionAbbr: "—",
+        avatar: "?",
+        status: "Pending",
+        medical: "no-data",
+        load: "No Data",
+        subjective: null,
+        rehabProgress: null,
+        dataFreshness: {
+          status: "missing",
+          staleCount: 0,
+          domains: {
+            gps: { lastUpdated: "No data", isStale: false, isMissing: true },
+            rehab: { lastUpdated: "No data", isStale: false, isMissing: true },
+            medical: { lastUpdated: "No data", isStale: false, isMissing: true },
+            subjective: { lastUpdated: "No data", isStale: false, isMissing: true },
+          },
+        },
+        owner: { name: "WHOOP Sync", avatar: "WH", role: "WHOOP Dummy" },
+      })
+    }
+    return generateAthleteDetail(athlete)
+  }
+  return generateAthleteDetail(athleteOrId)
 }
 
 export function getStatusCounts() {

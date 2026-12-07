@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useEffect, useState, useMemo } from "react"
 import { History, ChevronDown, ChevronRight, Download, Search, FileText } from "lucide-react"
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -13,15 +13,16 @@ import { Card } from "@/components/ui/card"
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
-import { recentDecisions } from "@/lib/data"
 import type { DecisionEntry } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { listDecisions } from "@/lib/api"
 
 function getOutcomeBadge(outcome: string) {
   if (outcome.includes("Cleared — Full")) return "bg-teal/15 text-teal border-teal/30"
   if (outcome.includes("Cleared — Match")) return "bg-teal/15 text-teal border-teal/30"
   if (outcome.includes("Restricted")) return "bg-amber/15 text-amber border-amber/30"
   if (outcome.includes("Unavailable")) return "bg-red/15 text-red border-red/30"
+  if (outcome.includes("Escalat")) return "bg-blue/15 text-blue border-blue/30"
   return "bg-muted text-muted-foreground border-border"
 }
 
@@ -118,21 +119,45 @@ function DecisionRowExpanded({ decision }: { decision: DecisionEntry }) {
 }
 
 export default function DecisionLogPage() {
+  const [decisions, setDecisions] = useState<DecisionEntry[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState<string>("all")
   const [outcomeFilter, setOutcomeFilter] = useState<string>("all")
   const [ownerFilter, setOwnerFilter] = useState<string>("all")
 
-  const uniqueOwners = useMemo(() => {
-    const seen = new Set<string>()
-    return recentDecisions
-      .filter((d) => { if (seen.has(d.owner.name)) return false; seen.add(d.owner.name); return true })
-      .map((d) => d.owner)
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      setError(null)
+      const result = await listDecisions()
+      if (cancelled) return
+      if (!result.success || !result.data) {
+        setError(result.error || "Unable to load decision log")
+        setLoading(false)
+        return
+      }
+      setDecisions(result.data)
+      setLoading(false)
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
+  const uniqueOwners = useMemo(() => {
+    const seen = new Set<string>()
+    return decisions
+      .filter((d) => { if (seen.has(d.owner.name)) return false; seen.add(d.owner.name); return true })
+      .map((d) => d.owner)
+  }, [decisions])
+
   const filtered = useMemo(() => {
-    return recentDecisions.filter((d) => {
+    return decisions.filter((d) => {
       if (search && !d.athleteName.toLowerCase().includes(search.toLowerCase())) return false
       if (typeFilter !== "all" && d.decisionType !== typeFilter) return false
       if (outcomeFilter !== "all") {
@@ -144,7 +169,15 @@ export default function DecisionLogPage() {
       if (ownerFilter !== "all" && d.owner.name !== ownerFilter) return false
       return true
     })
-  }, [search, typeFilter, outcomeFilter, ownerFilter])
+  }, [decisions, search, typeFilter, outcomeFilter, ownerFilter])
+
+  if (loading) {
+    return <p className="text-sm text-muted-foreground">Loading decision log…</p>
+  }
+
+  if (error) {
+    return <p className="text-sm text-red">{error}</p>
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -154,7 +187,7 @@ export default function DecisionLogPage() {
           <History className="size-4 text-muted-foreground" aria-hidden="true" />
           <h1 className="text-lg font-semibold text-foreground">Decision Log</h1>
           <Badge variant="secondary" className="h-5 text-[10px] bg-muted text-muted-foreground border-0">
-            {recentDecisions.length} decisions
+            {decisions.length} decisions
           </Badge>
         </div>
         <div className="flex items-center gap-2">
@@ -198,6 +231,7 @@ export default function DecisionLogPage() {
             <SelectItem value="cleared">Cleared</SelectItem>
             <SelectItem value="restricted">Restricted</SelectItem>
             <SelectItem value="unavailable">Unavailable</SelectItem>
+            <SelectItem value="escalated">Escalated</SelectItem>
           </SelectContent>
         </Select>
         <Select value={ownerFilter} onValueChange={setOwnerFilter}>

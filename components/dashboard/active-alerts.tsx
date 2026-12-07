@@ -174,10 +174,16 @@ function DismissPopover({
   )
 }
 
-export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
+export function ActiveAlerts({
+  alerts,
+  onChanged,
+}: {
+  alerts: AlertItem[]
+  onChanged?: () => void
+}) {
   const [showAll, setShowAll] = useState(false)
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set())
-  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set())
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [showDismissed, setShowDismissed] = useState(false)
 
   // Sort by severity: escalation (CRITICAL) first, then conflict, then data-gap
@@ -186,36 +192,51 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
     return [...alerts].sort((a, b) => severityOrder[a.alertType] - severityOrder[b.alertType])
   }, [alerts])
 
-  // Filter active alerts (not dismissed)
-  const activeAlerts = sortedAlerts.filter(a => !dismissedIds.has(a.id))
-  const dismissedAlerts = sortedAlerts.filter(a => dismissedIds.has(a.id))
+  const activeAlerts = sortedAlerts.filter(
+    (a) => a.alertStatus === "active" || a.alertStatus === "confirmed",
+  )
+  const dismissedAlerts = sortedAlerts.filter((a) => a.alertStatus === "dismissed")
 
   const displayAlerts = showAll ? activeAlerts : activeAlerts.slice(0, 5)
 
   const handleConfirm = async (alert: AlertItem, note: string) => {
-    await confirmDismissAlert({
+    setBusyId(alert.id)
+    setActionError(null)
+    const result = await confirmDismissAlert({
       alertId: alert.id,
       athleteId: alert.athleteId,
       action: "confirm",
       reasonCode: "CONFLICT_REAL",
       note,
-      performedBy: "Dr. Sarah Chen",
+      performedBy: "current-user",
       timestamp: new Date().toISOString(),
     })
-    setConfirmedIds(prev => new Set(prev).add(alert.id))
+    setBusyId(null)
+    if (!result.success) {
+      setActionError(result.error || "Failed to confirm alert")
+      return
+    }
+    onChanged?.()
   }
 
   const handleDismiss = async (alert: AlertItem, reasonCode: string, note?: string) => {
-    await confirmDismissAlert({
+    setBusyId(alert.id)
+    setActionError(null)
+    const result = await confirmDismissAlert({
       alertId: alert.id,
       athleteId: alert.athleteId,
       action: "dismiss",
       reasonCode,
       note,
-      performedBy: "Dr. Sarah Chen",
+      performedBy: "current-user",
       timestamp: new Date().toISOString(),
     })
-    setDismissedIds(prev => new Set(prev).add(alert.id))
+    setBusyId(null)
+    if (!result.success) {
+      setActionError(result.error || "Failed to dismiss alert")
+      return
+    }
+    onChanged?.()
   }
 
   return (
@@ -232,10 +253,18 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
         </Link>
       </div>
 
+      {actionError && (
+        <p className="text-[11px] text-red mb-2">{actionError}</p>
+      )}
+
       <div className="flex flex-col gap-2">
+        {displayAlerts.length === 0 && (
+          <p className="text-xs text-muted-foreground">No active alerts.</p>
+        )}
         {displayAlerts.map((alert) => {
-          const isConfirmed = confirmedIds.has(alert.id)
+          const isConfirmed = alert.alertStatus === "confirmed"
           const sev = getSeverityBadge(alert.alertType)
+          const isBusy = busyId === alert.id
           
           return (
             <div
@@ -248,7 +277,8 @@ export function ActiveAlerts({ alerts }: { alerts: AlertItem[] }) {
                   : alert.alertType === "data-gap"
                     ? "border-blue/30 bg-blue/5"
                     : "border-amber/30 bg-amber/5",
-                isConfirmed && "ring-2 ring-amber/50"
+                isConfirmed && "ring-2 ring-amber/50",
+                isBusy && "opacity-60 pointer-events-none"
               )}
             >
               <div className="flex items-start gap-3">
