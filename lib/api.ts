@@ -596,3 +596,71 @@ export async function markAllNotificationsRead() {
     { method: "POST" },
   )
 }
+
+export type WhoopConnectionDto = {
+  id: string
+  whoopUserId: number
+  email: string | null
+  name: string | null
+  status: string
+  lastSyncedAt: string | null
+  athleteId: string | null
+  athleteName: string | null
+}
+
+export type WhoopStatusDto = {
+  configured: boolean
+  redirectUri: string
+  status: "connected" | "disconnected" | "error"
+  connectionCount: number
+  lastSync: string | null
+  connections: WhoopConnectionDto[]
+}
+
+export async function getWhoopStatus() {
+  return apiRequest<WhoopStatusDto>("/whoop/status", { method: "GET" })
+}
+
+export async function startWhoopOAuth(athleteId?: string) {
+  const query = athleteId ? `?athleteId=${encodeURIComponent(athleteId)}` : ""
+  return apiRequest<{
+    state: string
+    authorizeUrl: string
+    redirectUri: string
+  }>(`/whoop/oauth/start${query}`, { method: "GET" })
+}
+
+export async function completeWhoopOAuth(code: string, state: string) {
+  return apiRequest<{
+    connectionId: string
+    whoopUserId: number
+    email: string | null
+    athleteId: string | null
+    lastSyncedAt: string | null
+  }>(
+    "/whoop/oauth/callback",
+    {
+      method: "POST",
+      body: JSON.stringify({ code, state }),
+    },
+    false,
+  )
+}
+
+export async function syncWhoopAll() {
+  return apiRequest<{
+    synced: number
+    results: Array<Record<string, unknown>>
+  }>("/whoop/sync", { method: "POST" })
+}
+
+export async function syncWhoopConnection(connectionId: string) {
+  return apiRequest(`/whoop/connections/${connectionId}/sync`, { method: "POST" })
+}
+
+export async function disconnectWhoopConnection(connectionId: string) {
+  return apiRequest<{ id: string; deleted: boolean }>(
+    `/whoop/connections/${connectionId}`,
+    { method: "DELETE" },
+  )
+}

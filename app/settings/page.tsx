@@ -24,6 +24,7 @@ import { TeamMembersPanel } from "@/components/settings/team-members-panel"
 import { RolesPanel } from "@/components/settings/roles-panel"
 import { EscalationRulesPanel } from "@/components/settings/escalation-rules-panel"
 import { NotificationPrefsPanel } from "@/components/settings/notification-prefs-panel"
+import { WhoopIntegrationsPanel } from "@/components/settings/whoop-integrations-panel"
 
 function getSourceStatusBadge(status: "connected" | "disconnected" | "error") {
   switch (status) {
@@ -208,13 +209,14 @@ export default function SettingsPage() {
         )}
 
         {can("settings:integrations") && (
-          <TabsContent value="data-sources" className="mt-4">
+          <TabsContent value="data-sources" className="mt-4 space-y-4">
+            <WhoopIntegrationsPanel />
             <Card className="p-6 bg-card text-card-foreground border-border">
-              <h2 className="text-sm font-semibold text-foreground mb-1">Connected Data Sources</h2>
-              <p className="text-xs text-muted-foreground mb-4">Manage integrations that feed athlete data into ApexSync.</p>
+              <h2 className="text-sm font-semibold text-foreground mb-1">Other data sources</h2>
+              <p className="text-xs text-muted-foreground mb-4">Placeholder connectors (Catapult / EMR) — not live yet.</p>
               <Separator className="bg-border mb-4" />
               <div className="flex flex-col gap-3">
-                {dataSources.map((ds) => (
+                {dataSources.filter((ds) => !ds.name.toLowerCase().includes("whoop")).map((ds) => (
                   <div key={ds.id} className="flex items-center justify-between rounded-lg bg-muted/20 px-4 py-3 border border-border">
                     <div className="flex items-center gap-3">
                       <div className={cn(
