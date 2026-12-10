@@ -145,6 +145,27 @@ type SortDir = "asc" | "desc"
 const statusOrder = { Pending: 0, Unavailable: 1, Modified: 2, Available: 3 }
 const freshnessOrder = { missing: 0, stale: 1, "all-fresh": 2 }
 
+function SortButton({
+  label,
+  field,
+  onSort,
+}: {
+  label: string
+  field: SortKey
+  onSort: (field: SortKey) => void
+}) {
+  return (
+    <button
+      onClick={() => onSort(field)}
+      className="flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded-sm"
+      aria-label={`Sort by ${label}`}
+    >
+      {label}
+      <ArrowUpDown className="size-3 text-muted-foreground" aria-hidden="true" />
+    </button>
+  )
+}
+
 export function ReadinessTable({
   athletes,
   onSelectAthlete,
@@ -194,19 +215,6 @@ export function ReadinessTable({
     })
   }, [athletes, sortKey, sortDir])
 
-  function SortButton({ label, field }: { label: string; field: SortKey }) {
-    return (
-      <button
-        onClick={() => toggleSort(field)}
-        className="flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded-sm"
-        aria-label={`Sort by ${label}`}
-      >
-        {label}
-        <ArrowUpDown className="size-3 text-muted-foreground" aria-hidden="true" />
-      </button>
-    )
-  }
-
   return (
     <section aria-label="Athlete readiness grid">
       <h2 className="text-sm font-semibold text-foreground mb-3">
@@ -216,13 +224,13 @@ export function ReadinessTable({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent border-border">
-              <TableHead><SortButton label="Athlete" field="athlete" /></TableHead>
-              <TableHead><SortButton label="Status" field="status" /></TableHead>
+              <TableHead><SortButton label="Athlete" field="athlete" onSort={toggleSort} /></TableHead>
+              <TableHead><SortButton label="Status" field="status" onSort={toggleSort} /></TableHead>
               <TableHead>Medical</TableHead>
-              <TableHead><SortButton label="Load" field="load" /></TableHead>
-              <TableHead><SortButton label="Subjective" field="subjective" /></TableHead>
+              <TableHead><SortButton label="Load" field="load" onSort={toggleSort} /></TableHead>
+              <TableHead><SortButton label="Subjective" field="subjective" onSort={toggleSort} /></TableHead>
               <TableHead>Rehab</TableHead>
-              <TableHead><SortButton label="Data Freshness" field="freshness" /></TableHead>
+              <TableHead><SortButton label="Data Freshness" field="freshness" onSort={toggleSort} /></TableHead>
               <TableHead>Owner</TableHead>
               <TableHead>Action</TableHead>
             </TableRow>

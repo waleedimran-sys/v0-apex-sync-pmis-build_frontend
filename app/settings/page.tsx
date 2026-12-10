@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Settings, Bell, Users, Database, Upload, Link2, AlertTriangle, Shield } from "lucide-react"
+import { Settings, Bell, Users, Database, Upload, Link2, AlertTriangle, Shield, Mail, Watch, Globe } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -24,7 +24,9 @@ import { TeamMembersPanel } from "@/components/settings/team-members-panel"
 import { RolesPanel } from "@/components/settings/roles-panel"
 import { EscalationRulesPanel } from "@/components/settings/escalation-rules-panel"
 import { NotificationPrefsPanel } from "@/components/settings/notification-prefs-panel"
-import { WhoopIntegrationsPanel } from "@/components/settings/whoop-integrations-panel"
+import { FrontendConfigPanel } from "@/components/settings/frontend-config-panel"
+import { SmtpConfigPanel } from "@/components/settings/smtp-config-panel"
+import { WhoopConfigPanel } from "@/components/settings/whoop-config-panel"
 
 function getSourceStatusBadge(status: "connected" | "disconnected" | "error") {
   switch (status) {
@@ -54,6 +56,24 @@ const SETTINGS_TABS = [
     label: "Data Sources",
     icon: Database,
     permission: "settings:integrations" as Permission,
+  },
+  {
+    id: "frontend-config",
+    label: "App URLs",
+    icon: Globe,
+    permission: "settings:config" as Permission,
+  },
+  {
+    id: "smtp-config",
+    label: "SMTP Config",
+    icon: Mail,
+    permission: "settings:config" as Permission,
+  },
+  {
+    id: "whoop-config",
+    label: "WHOOP Config",
+    icon: Watch,
+    permission: "settings:config" as Permission,
   },
   {
     id: "escalation",
@@ -208,12 +228,32 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
+        {can("settings:config") && (
+          <TabsContent value="frontend-config" className="mt-4">
+            <FrontendConfigPanel />
+          </TabsContent>
+        )}
+
+        {can("settings:config") && (
+          <TabsContent value="smtp-config" className="mt-4">
+            <SmtpConfigPanel />
+          </TabsContent>
+        )}
+
+        {can("settings:config") && (
+          <TabsContent value="whoop-config" className="mt-4">
+            <WhoopConfigPanel />
+          </TabsContent>
+        )}
+
         {can("settings:integrations") && (
           <TabsContent value="data-sources" className="mt-4 space-y-4">
-            <WhoopIntegrationsPanel />
             <Card className="p-6 bg-card text-card-foreground border-border">
-              <h2 className="text-sm font-semibold text-foreground mb-1">Other data sources</h2>
-              <p className="text-xs text-muted-foreground mb-4">Placeholder connectors (Catapult / EMR) — not live yet.</p>
+              <h2 className="text-sm font-semibold text-foreground mb-1">Data sources</h2>
+              <p className="text-xs text-muted-foreground mb-4">
+                Placeholder connectors (Catapult / EMR). WHOOP credentials &amp; connect live under{" "}
+                <strong>WHOOP Config</strong>.
+              </p>
               <Separator className="bg-border mb-4" />
               <div className="flex flex-col gap-3">
                 {dataSources.filter((ds) => !ds.name.toLowerCase().includes("whoop")).map((ds) => (

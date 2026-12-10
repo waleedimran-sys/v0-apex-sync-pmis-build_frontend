@@ -4,9 +4,11 @@
  * to Express paths and will work once those modules land.
  */
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "http://localhost:4000/api/v1"
+/** Prefer env; otherwise same-origin `/api/v1` (proxied by Next rewrites). */
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "/api/v1"
+).replace(/\/$/, "")
 
 const ACCESS_TOKEN_KEY = "apex_access_token"
 const REFRESH_TOKEN_KEY = "apex_refresh_token"
@@ -268,7 +270,7 @@ async function apiRequest<T>(
       error:
         error instanceof Error
           ? error.message
-          : "Unable to reach API. Is the backend running on :4000?",
+          : "Unable to reach API. Check NEXT_PUBLIC_API_URL / API_PROXY_TARGET and that the backend is running.",
     }
   }
 }
@@ -663,4 +665,35 @@ export async function disconnectWhoopConnection(connectionId: string) {
     `/whoop/connections/${connectionId}`,
     { method: "DELETE" },
   )
+}
+
+export type AppConfigFieldDto = {
+  key: string
+  label: string
+  description?: string
+  secret: boolean
+  readOnly: boolean
+  type: string
+  value: string
+  source: "database" | "env" | "empty"
+  updatedAt: string | null
+}
+
+export type AppConfigGroup = {
+  id: string
+  label: string
+  fields: AppConfigFieldDto[]
+}
+
+export async function getAppConfig(groups?: string[]) {
+  const query =
+    groups && groups.length ? `?groups=${encodeURIComponent(groups.join(","))}` : ""
+  return apiRequest<{ groups: AppConfigGroup[] }>(`/config${query}`, { method: "GET" })
+}
+
+export async function updateAppConfig(values: Record<string, string>) {
+  return apiRequest<{ groups: AppConfigGroup[] }>("/config", {
+    method: "PUT",
+    body: JSON.stringify({ values }),
+  })
 }

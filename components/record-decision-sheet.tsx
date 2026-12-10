@@ -26,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { AlertTriangle, Circle, Clock } from "lucide-react"
+import { AlertTriangle, Circle } from "lucide-react"
 import type { Athlete, AlertItem, DataFreshness } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { captureDecision, listAlerts } from "@/lib/api"

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
 import { acceptInvite } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
@@ -89,9 +90,8 @@ function AcceptInviteForm() {
             <Label htmlFor="password" className="text-xs">
               New password
             </Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -105,9 +105,8 @@ function AcceptInviteForm() {
             <Label htmlFor="confirm" className="text-xs">
               Confirm password
             </Label>
-            <Input
+            <PasswordInput
               id="confirm"
-              type="password"
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

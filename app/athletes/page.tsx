@@ -85,13 +85,15 @@ export default function AthletesPage() {
 
   const toggleStatus = (s: AthleteStatus) => {
     const next = new Set(statusFilter)
-    next.has(s) ? next.delete(s) : next.add(s)
+    if (next.has(s)) next.delete(s)
+    else next.add(s)
     setStatusFilter(next)
   }
 
   const togglePos = (p: string) => {
     const next = new Set(posFilter)
-    next.has(p) ? next.delete(p) : next.add(p)
+    if (next.has(p)) next.delete(p)
+    else next.add(p)
     setPosFilter(next)
   }
 
